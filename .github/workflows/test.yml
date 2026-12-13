@@ -6,6 +6,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          # Pinned: newer anvil rejects the Pharos payer fields in eth_estimateGas,
+          # which fails the CLI test. 1.5.1 is the version the tests were written on.
+          version: v1.5.1
       - uses: actions/setup-node@v4
         with:
           node-version: 20
