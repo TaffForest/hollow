@@ -38,17 +38,7 @@ node cli/hollow.mjs verify --sponsor challenge --broadcast # the A / B / C bound
 
 ### Pool monitor
 
-```
-pool OK  0xfa21...431B (challenge) at block 1234567
-  locked          412.5
-  gas-price cap   10.0 gwei (network now 1.0 gwei)
-  water level     200.0 (estimate: 20000000000 gas units x cap)
-  headroom        212.5; warns below 220.0
-  pending exit    0.0
-  no alerts
-```
-
-*(Illustrative output. The figures are not a reading of the live sponsor.)*
+A real reading is shown under [On-chain proof](#on-chain-proof).
 
 | Alert | Level | Meaning |
 | --- | --- | --- |
@@ -102,11 +92,40 @@ To support another sponsor contract, add an entry to `sponsorAdapter`: its previ
 | --- | --- |
 | Tool | 20 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification and the `0x53` encoding. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
 | 0x53 encoding | Reproduces the signed test vector in the Pharos sponsored-transaction proposal byte for byte. |
-| Atlantic on-chain evidence | Not run yet. `hollow verify --sponsor challenge --broadcast` writes it to [`evidence/`](evidence/) and to `SUBMISSION_PROOF.md`. |
-| Pool monitor against Atlantic | Not run yet. It reads three registry getters; the first live reading is step 4 of the runbook. |
+| Atlantic on-chain evidence | Run on 13 Dec 2026 against the official `ChallengeSponsor`: four type `0x53` transactions, 13 of 13 checks passed. See [On-chain proof](#on-chain-proof), [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md) and [`evidence/`](evidence/). |
+| Pool monitor against Atlantic | Run on 13 Dec 2026 against the live SponsorRegistry. See the reading under [On-chain proof](#on-chain-proof). |
 | Example policy contracts | 64 Foundry tests pass, including 4 fuzz tests. 100% line coverage of `HollowSponsor.sol` and `PharosStakeSource.sol`. |
 | Pharos staking adapter | The compiled `PharosStakeSource` was run read-only against live Pharos mainnet state on 11 Dec 2026 (an `eth_call` with a state override, nothing deployed). It returned the right stake for all seven delegators of one validator pool, including one staked across 26 pools and one mid-withdrawal. |
 | `HollowSponsor` deployed on Atlantic | No. A self-deployed sponsor needs about 200 PHRS locked above the water level. The tool does not need it: everything above runs against the official `ChallengeSponsor`. |
+
+## On-chain proof
+
+Run on Pharos Atlantic (chain ID 688689) on 13 Dec 2026 with the challenge's A / B / C accounts, against the official `ChallengeSponsor` (`0xfa219F1493D5ee63cEbC266327E40F0A299D431B`).
+
+| Step | What was sent | Tool said beforehand | Verdict from the receipt | Transaction |
+| --- | --- | --- | --- | --- |
+| S1 | A calls a selector that is not allowed | `WrongSelector`, `willPay` false | `SPONSOR_DECLINED`. A paid 0.000027983; sponsor budget unchanged. | [`0xb910...2c68`](https://atlantic.pharosscan.xyz/tx/0xb9108049ae8099fcf41458f77f38e52b210de5f695e86b02e962ef6ab21b2c68) |
+| S2 | C, with no budget, makes the call that is valid for A and B | `InsufficientBudget`, gas check `RESERVE_ABOVE_BUDGET` | `SPONSOR_DECLINED`. C paid 0.000028612; sponsor budget unchanged. | [`0xd3ef...04f0`](https://atlantic.pharosscan.xyz/tx/0xd3ef022f2bcbffbfb68820132ce454479a0acacaa9b27e5d0f783ed321d804f0) |
+| S3 | A makes a call that the application reverts | `Approved`, gas check `CALL_LIKELY_TO_REVERT` | `SPONSORED_APP_REVERT`. A paid nothing; 0.00053477 of A's budget was spent. | [`0xc17b...cba3`](https://atlantic.pharosscan.xyz/tx/0xc17b5eda9f74e1d95c4cdfc117e5bfe056fdb18cbf8bf5988387a0158ae6cba3) |
+| S4 | B makes a clean call (control) | `Approved`, gas check ok | `SPONSORED_SUCCESS`. B paid nothing. | [`0x7428...7bdb`](https://atlantic.pharosscan.xyz/tx/0x7428300f9cd0eb97937d76432fce04a4981456c4465296d691976c24f51b7bdb) |
+
+S1, S2 and S3 were sent on purpose, past the tool's own warnings, because the proof needs them on-chain. In normal use `send` stops at each of them.
+
+The pool monitor's first reading of the same sponsor, at block 34559323:
+
+```
+pool WARN  0xfa219F1493D5ee63cEbC266327E40F0A299D431B (challenge) at block 34559323
+  locked          409.99345734
+  gas-price cap   20.0 gwei (network now 10.0 gwei)
+  water level     400.0 (estimate: 20000000000 gas units x cap)
+  headroom        9.99345734; warns below 440.0
+  pending exit    0.0
+  warn  NEAR_WATER_LEVEL: Only 9.99345734 above the water level. Top up before fees take it under.
+```
+
+The estimate of 400 at a 20 gwei cap matches the organiser's published figure, and the sponsor is funded about 10 above it.
+
+One more thing the run showed: quota was reserved at `maxFeePerGas` of 10 gwei while the transactions settled at an effective price of 1 gwei, so each approved call reserved about 15 times its real fee (0.00053477 reserved against 0.000034 charged).
 
 ## Quickstart
 
