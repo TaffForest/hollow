@@ -2,7 +2,7 @@ Hi Code,
 
 Thank you for the review and for queuing ForestSwap.
 
-We would like to enter Track 1 as well. Our sponsor policy is deployed and source verified, and is ready for the vault lock.
+We would like to enter Track 1 as well. Our sponsor policy is deployed and source verified and is ready for the vault lock.
 
 Team: Forest Staking
 
@@ -22,7 +22,7 @@ The contract is contracts/HollowSponsor.sol, with tests in test/HollowSponsor.t.
 What it does:
 HollowSponsor is "the fuel card for Pharos". A sponsor pays the gas of the accounts staked with it, up to an allowance per 10-minute epoch that is set by the size of their stake. willPay is deterministic and writes one storage slot per sender. It only sponsors calls the owner has listed (ReferenceApp.run and the staking contract's delegate), with a gas limit cap of 300,000 per call. It has 64 Foundry tests, including 4 fuzz tests.
 
-On Atlantic it reads stake from our demo staking contract, because Forest's Atlantic validator has been decommissioned.
+On Atlantic it reads stake from our demo staking contract, because Forest's Atlantic validator has just been decommissioned as of last week.
 
 Once the vault is locked we will unpause it and run our boundary suite through it.
 
