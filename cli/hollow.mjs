@@ -30,6 +30,7 @@ import {
 } from './lib/core.mjs';
 import { runBoundarySuite, renderProof } from './lib/verify.mjs';
 import { selfcheck } from './lib/selfcheck.mjs';
+import { SWAP_COMMANDS, SWAP_HELP, swapCommand } from './lib/swap.mjs';
 
 const HELP = `Hollow: preflight guard, gas check, pool monitor and fee attribution for Pharos sponsored transactions (type 0x53)
 Works with any sponsor. Ships with a worked example policy, HollowSponsor (stake-earned gas).
@@ -61,9 +62,11 @@ Operating a sponsor
   fund --amount 200 --broadcast           Set the vault gas-price cap, then lock funds
   unpause --broadcast                     Start sponsoring
 
+${SWAP_HELP.trim()}
+
 Call options: --to <address> --data <hex> [--value <ether>] [--payer-data <hex>] [--gas-limit <n>]
               With no --to, the call is ReferenceApp.run(1). Use --run <n> for run(n).
-Other:        --sponsor hollow|challenge (default hollow), --account A|B|C|WARMUP|DEPLOYER
+Other:        --sponsor hollow|challenge|targeted (default hollow), --account A|B|C|WARMUP|DEPLOYER|DEMO
 
 Keys are read from .env or the environment. They are never accepted on the command line.`;
 
@@ -136,6 +139,11 @@ async function main() {
   const rpc = new Rpc(config.rpcUrl);
   const broadcast = Boolean(args.broadcast);
   const which = args.sponsor && args.sponsor !== true ? String(args.sponsor) : 'hollow';
+
+  if (SWAP_COMMANDS.includes(command)) {
+    await swapCommand(command, { args, config, rpc, broadcast, printStep });
+    return;
+  }
 
   switch (command) {
     case 'status': {
@@ -255,7 +263,7 @@ async function main() {
       const n = BigInt(receipt.blockNumber);
       const payer = tx?.payer ?? null;
       let sponsor = null;
-      for (const kind of ['hollow', 'challenge']) {
+      for (const kind of ['hollow', 'challenge', 'targeted']) {
         try {
           const s = sponsorAdapter(config, kind);
           const named = payer && s.address.toLowerCase() === payer.toLowerCase();
@@ -438,7 +446,7 @@ async function main() {
       mkdirSync(path.dirname(config.deploymentFile), { recursive: true });
       writeFileSync(config.deploymentFile, `${toJson(out)}\n`);
       console.log(`\nWrote ${path.relative(ROOT, config.deploymentFile)}. The sponsor is paused and unfunded.`);
-      console.log('Next: hollow fund --amount <PHRS> --broadcast, then hollow unpause --broadcast.');
+      console.log('Next: hollow fund --amount <PROS> --broadcast, then hollow unpause --broadcast.');
       break;
     }
 

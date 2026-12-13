@@ -15,6 +15,8 @@ It also ships a complete worked example of a sponsor policy, `HollowSponsor`, in
 
 Built by [Forest Staking](https://foreststaking.com), a Pharos validator, for the *Build Gasless on Pharos* developer challenge, **Track 2** (preflight guard and pool watermark tooling).
 
+This branch also carries [ForestSwap](#forestswap-a-gasless-swap-demo), a gasless swap demo built on the same tooling. It is not deployed yet.
+
 ## Why this exists
 
 Sponsored transactions fail in ways an ordinary transaction does not, and each one costs somebody:
@@ -90,13 +92,13 @@ To support another sponsor contract, add an entry to `sponsorAdapter`: its previ
 
 | Part | State |
 | --- | --- |
-| Tool | 20 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification and the `0x53` encoding. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
+| Tool | 26 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification, the `0x53` encoding and the swap demo's pricing, permit and fee attribution. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
 | 0x53 encoding | Reproduces the signed test vector in the Pharos sponsored-transaction proposal byte for byte. |
 | Atlantic on-chain evidence | Run on 13 Dec 2026 against the official `ChallengeSponsor`: four type `0x53` transactions, 13 of 13 checks passed. See [On-chain proof](#on-chain-proof), [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md) and [`evidence/`](evidence/). |
 | Pool monitor against Atlantic | Run on 13 Dec 2026 against the live SponsorRegistry. See the reading under [On-chain proof](#on-chain-proof). |
 | Example policy contracts | 64 Foundry tests pass, including 4 fuzz tests. 100% line coverage of `HollowSponsor.sol` and `PharosStakeSource.sol`. |
 | Pharos staking adapter | The compiled `PharosStakeSource` was run read-only against live Pharos mainnet state on 11 Dec 2026 (an `eth_call` with a state override, nothing deployed). It returned the right stake for all seven delegators of one validator pool, including one staked across 26 pools and one mid-withdrawal. |
-| `HollowSponsor` deployed on Atlantic | No. A self-deployed sponsor needs about 200 PHRS locked above the water level. The tool does not need it: everything above runs against the official `ChallengeSponsor`. |
+| `HollowSponsor` deployed on Atlantic | No. A self-deployed sponsor needs about 200 PROS locked above the water level. The tool does not need it: everything above runs against the official `ChallengeSponsor`. |
 
 ## On-chain proof
 
@@ -134,8 +136,8 @@ Needs Node 18.18 or later and [Foundry](https://getfoundry.sh).
 ```bash
 git clone <this repo> && cd hollow
 npm ci
-forge build && forge test          # 64 tests
-npm run selfcheck                  # 20 offline checks
+forge build && forge test          # 109 tests
+npm run selfcheck                  # 26 offline checks
 npm run test:cli                   # CLI end to end on a local anvil chain
 ```
 
@@ -286,6 +288,89 @@ Write an adapter that answers it from your staking contract (bonded stake only, 
 
 Live mode has been exercised against a local chain for everything except the `0x53` broadcast.
 
+## ForestSwap: a gasless swap demo
+
+A second, separate piece on the `forestswap` branch: a small swap demo for the challenge's **Track 3** (gasless apps). The story it shows is one sentence long. A wallet that holds test USDC and no gas token swaps into PROS, the native token, and a sponsor pays the gas.
+
+> **Testnet demo. Not audited. Test tokens have no value.** `tUSDC` is a test token made for this demo and is not USDC. The pool owner can pause the pool and remove its liquidity. Do not send real funds to any of it.
+
+### What has and has not been run
+
+| Part | State |
+| --- | --- |
+| Contracts | 45 Foundry tests pass, including 3 fuzz tests: pricing, slippage and deadline reverts, permit replay, drip limits, reentrancy, and the constant-product invariant. Local only. |
+| CLI commands | Run end to end on a local anvil chain with self-paid gas: deploy, seed, activate, drip, swap, and every refusal. |
+| TargetedSponsor adapter | Read-only against live Atlantic on 13 Dec 2026: `preview --sponsor targeted` returned `Approved`, `willPay` true, for the already-allowlisted ReferenceApp. Nothing was sent. |
+| Deployed on Atlantic | **No.** Not deployed, not source-verified, not allowlisted. |
+| A sponsored swap on Atlantic | **Not run yet.** It needs the deployment and the allowlist. The `0x53` signing and submission path it uses is the one proven in [On-chain proof](#on-chain-proof). |
+| Page, simulation mode | Checked in a browser: the full flow, both themes, phone width. |
+| Page, live mode | **Not run yet.** It needs the deployment. |
+| Activating a new wallet with 1 wei | **Not confirmed on Atlantic yet.** See [Activation](#activation-the-one-thing-sponsorship-cannot-do). |
+
+### How it works
+
+Every target a sponsor pays for has to be allowlisted, so the whole user journey calls **one contract**, `ForestSwap`:
+
+| Step | Call | Why it needs no gas and no second contract |
+| --- | --- | --- |
+| Get test USDC | `ForestSwap.drip()` | The pool is the token's only minter. 100 tUSDC per call, three calls per address, ever. |
+| Swap | `ForestSwap.swapUsdcForNative(usdcIn, minNativeOut, deadline, v, r, s)` | `v, r, s` is an EIP-2612 permit signed off-chain for exactly `usdcIn`. The pool applies it and pulls the tokens in the same call, so there is no `approve` transaction. |
+
+Both are sent as type `0x53` transactions naming `TargetedSponsor` (`0x78e4F60a08118F57b63f063bAC296cC38a4adA66`, the public example sponsor) as payer. It pays for any sender calling an allowlisted contract and has no per-wallet quota, so the limits are in the app:
+
+- a lifetime drip cap per address and a cap of 300 tUSDC per swap;
+- no loops, and a swap touches one storage slot of the pool (both reserves and the reentrancy flag share it). Measured locally: about 82,000 gas for `drip` and 88,000 for the swap, before the sponsor's own check;
+- a pause switch for the owner;
+- reserves are the pool's own accounts, so tokens or coin pushed at the contract cannot move the price.
+
+The pool is a constant-product pool written from scratch for this demo, with a 0.3% fee that stays in the pool. The pricing rule is one line, `out = inAfterFee * reserveOut / (reserveIn * 10000 + inAfterFee)` with `inAfterFee = in * 9970`, and the tests and the CLI each restate it independently.
+
+What a sponsor cannot be protected from by the app: a call that reverts after the sponsor has agreed to pay still costs the sponsor. The CLI and the page both refuse to send a call that their preview shows would revert.
+
+### Activation: the one thing sponsorship cannot do
+
+On Atlantic a sender account must already exist on-chain before the node accepts a `0x53` transaction from it. Sponsorship pays gas; it does not create the account. So a brand-new wallet needs to receive something once.
+
+The demo's answer is `swap-activate`: the deployer sends the new wallet **1 wei**. That is enough for the account to exist and far too little to pay for anything (a plain transfer costs about 21,000,000,000,000 wei at 1 gwei). The page and the CLI therefore say "1 wei", not "zero", and they report the wallet's gas token balance in wei so the difference is visible. A visitor with nobody to activate them can use the faucet instead.
+
+Two things here are not yet confirmed and will be checked on the testnet before this is relied on:
+
+- The starter kit's README says receiving funds is enough, even at nonce 0. Its `AGENT.md` describes an activated sender as one with a nonce above zero. Only a real transaction settles it.
+- `eth_call` and `eth_estimateGas` do **not** enforce activation: a never-seen address previews as approved. The tools here check the balance and nonce themselves and report `NEEDS_ONE_TIME_ACTIVATION`.
+
+### Commands
+
+Every command that sends a transaction is a dry run until `--broadcast` is added, and prints a preview and a gas check first.
+
+```bash
+node cli/hollow.mjs keygen --slot DEPLOYER        # fresh testnet key into .env; prints the address only
+node cli/hollow.mjs keygen --slot DEMO            # the wallet that will hold test USDC and no gas
+
+forge build
+node cli/hollow.mjs swap-deploy --broadcast       # TestUSDC, ForestSwap, setMinter (self-paid by DEPLOYER)
+node cli/hollow.mjs swap-seed --broadcast         # 2000 tUSDC and 0.02 PROS of liquidity
+node cli/hollow.mjs swap-status --account DEMO    # reserves, price, allowlist status, balances
+
+node cli/hollow.mjs swap-activate --to DEMO --broadcast   # 1 wei, so the account exists
+node cli/hollow.mjs swap-drip --account DEMO --broadcast  # sponsored
+node cli/hollow.mjs swap --account DEMO --amount 10 --broadcast   # sponsored, with a permit
+```
+
+A sponsored command stops, without sending, when the wallet does not exist on-chain yet (exit code 4), when the sponsor would decline, for example because the pool is not allowlisted (exit code 2), or when the call itself would revert (exit code 3). After an included transaction it prints who paid, from the receipt, and appends the step to `evidence/forestswap-<chainId>.jsonl`.
+
+`--self-paid` on `swap-drip` or `swap` pays gas from the account itself. It is there for testing the contracts on a chain before the allowlist is granted.
+
+### The page
+
+[`web/swap.html`](web/swap.html) walks through it: create a test wallet, activate it, get test USDC, swap, then read the balances and the line that says who paid the gas, with an explorer link.
+
+- **Simulation** runs anywhere, with no deployment. It applies the pool's rules to made-up balances and sends nothing.
+- **Live testnet** switches on when the page is served from the repository root and `deployments/forestswap-688689.json` exists. Browser wallets cannot sign type `0x53` yet, so the page creates a throwaway test wallet in the browser and checks its `0x53` encoder against the proposal's test vector first. It previews every transaction and does not send one the sponsor would decline, because a wallet with no gas cannot pay for a decline.
+
+### The allowlist
+
+`TargetedSponsor` only pays for contracts its operators have allowlisted. The steps, and the exact request to send, are in [`docs/ALLOWLIST_REQUEST.md`](docs/ALLOWLIST_REQUEST.md).
+
 ## Limits and assumptions
 
 - **Activation.** On Atlantic the sender account must already exist on-chain before it can send a `0x53` transaction. A voucher pays for gas; it does not create the account.
@@ -295,7 +380,7 @@ Live mode has been exercised against a local chain for everything except the `0x
 - **Preview is not binding.** Only the decision at execution counts. Another transaction in the same block can spend a tight budget first.
 - **Stake source trust.** Hollow is as Sybil-resistant as its stake source. If stake can hop between accounts within `syncTtlEpochs`, one stake can earn several allowances. Keep `syncTtlEpochs * epochLength` at or below the source's unbonding period.
 - **Vouchers are one per account, for life.** Further grants go through the operator's `grantBonus`.
-- **Not audited.** Testnet software.
+- **Not audited.** Testnet software. That covers the example policy, the swap demo's contracts and the tool.
 
 ## Layout
 
@@ -305,18 +390,23 @@ contracts/IStakeSource.sol      the one-function stake adapter
 contracts/PharosStakeSource.sol reads real delegations from the Pharos staking contract
 contracts/ISponsor.sol          the Atlantic 8-field interface (from the official starter kit)
 contracts/demo/                 DemoStaking (stake source) and DemoApp (target)
+contracts/swap/                 ForestSwap (the pool) and TestUSDC (6 decimals, permit), for the swap demo
 test/HollowSponsor.t.sol        54 tests; test/HollowBase.sol models how a node runs a 0x53 transaction
 test/PharosStakeSource.t.sol    10 tests of the adapter, alone and under Hollow
-test/cli/                       CLI end-to-end test on anvil
+test/ForestSwap.t.sol           45 tests of the swap demo's contracts
+test/cli/                       CLI end-to-end tests on anvil
 cli/hollow.mjs                  the CLI
 cli/lib/core.mjs                SDK: preview, gas check, pool monitor, submission, fee attribution, vouchers
 cli/lib/verify.mjs              the boundary suite and proof renderer
 cli/lib/tx53.js                 0x53 encoder (from the official starter kit)
-cli/lib/selfcheck.mjs           20 offline checks
+cli/lib/swap.mjs                the swap demo's commands
+cli/lib/selfcheck.mjs           26 offline checks
 docs/DESIGN.md                  design decisions and the storage layout
 docs/FEE_ATTRIBUTION.md         how fees are attributed, and what each outcome means
 docs/RUNBOOK.md                 step-by-step: from registration to submission
+docs/ALLOWLIST_REQUEST.md       the TargetedSponsor allowlist request for the swap demo
 web/index.html                  demo page: simulation, and live mode on Atlantic
+web/swap.html                   the swap demo's page: simulation, and live mode on Atlantic
 evidence/                       output of `hollow verify`
 ```
 

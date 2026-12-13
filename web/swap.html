@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ForestSwap: gasless swap demo</title>
+<meta name="description" content="ForestSwap is a testnet demo by Forest Staking: a wallet that holds test USDC and no gas swaps into the native token on Pharos Atlantic, and a sponsor pays the gas.">
+<style>body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&display=swap">
+<style>
+/* Brand: logo lockups, greens, Ink and Birch from Forest Staking's brand kit; UI type stays in Sora, as on the site.
+   Shared with web/index.html. Layout: header band, hero with the "who paid" tiles, then two columns of bracketed cards. */
+:root {
+  --bg: #0a0a0a; --paper: #121212; --card-top: #1e1e1e; --card-bottom: #181818; --surface: #181818;
+  --surface-2: #ffffff08; --input-bg: #00000073; --line: #262626; --line-strong: #ffffff29; --bracket: #444;
+  --text: #F2F6EE; --text-soft: #c9c9c9; --text-muted: #8d8d8d; --text-faint: #5d5d5d;
+  --green: #6B9C40; --green-bright: #A2CC3E; --green-ink: #0B0F08; --green-glow: #A2CC3E33; --btn-bg: #A2CC3E;
+  --amber: #fbbf24; --red: #f87171; --hatch: #ffffff0d; --footer-bg: #0a0f0c; --footer-fg: #8f9a93;
+  --sans: Sora, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-forest="light"] {
+  --bg: #f4f4f3; --paper: #fff; --card-top: #fff; --card-bottom: #f7f7f6; --surface: #fff;
+  --surface-2: #00000008; --input-bg: #00000009; --line: #e3e3e1; --line-strong: #0000002e; --bracket: #b5b5b2;
+  --text: #0B0F08; --text-soft: #333; --text-muted: #6b6b6b; --text-faint: #9a9a9a;
+  --green: #588B3C; --green-bright: #588B3C; --green-ink: #0B0F08; --green-glow: #588B3C2e; --btn-bg: #A2CC3E;
+  --amber: #b45309; --red: #dc2626; --hatch: #0000000d; --footer-bg: #0a0f0c; --footer-fg: #8f9a93;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--sans); }
+p, h1, h2 { margin: 0; }
+.inner { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.muted { color: var(--text-muted); } .dim { color: var(--text-faint); }
+.num { font-variant-numeric: tabular-nums; }
+.hash { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.label { font-size: 11px; line-height: 1.5; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+a { color: var(--green-bright); }
+button { font-family: var(--sans); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--green-bright); outline-offset: 2px; }
+
+/* header band */
+.site-head { background: var(--bg); padding-block: 14px; }
+.site-head .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.brand { display: flex; align-items: center; flex: none; }
+.brand img { display: block; height: 38px; width: auto; min-width: 120px; }
+.brand .on-white { display: none; }
+:root[data-forest="light"] .brand .on-black { display: none; }
+:root[data-forest="light"] .brand .on-white { display: block; }
+.slash { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding-left: 18px; border-left: 1px solid var(--line); }
+.tabs { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tab { font-size: 11.5px; letter-spacing: 0.02em; padding: 4px 10px; border: 1px solid var(--line); background: transparent; color: var(--text-muted); cursor: pointer; }
+.tab[aria-pressed="true"] { border-color: var(--line-strong); background: var(--surface); color: var(--text); }
+.tab:disabled { cursor: not-allowed; opacity: .5; }
+.icon-btn { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
+.icon-btn svg { width: 14px; height: 14px; }
+
+/* page ground */
+.ink { background-color: var(--paper); background-image: repeating-linear-gradient(135deg, var(--hatch) 0, var(--hatch) 1px, transparent 1px, transparent 10px); border-top: 1px solid var(--line); padding-block: 40px 56px; }
+.ink > .inner { display: flex; flex-direction: column; gap: 32px; }
+
+/* hero */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border: 1px solid var(--line-strong); color: var(--text-muted); white-space: nowrap; }
+.chip.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.green { color: var(--green-bright); border-color: color-mix(in srgb, var(--green-bright) 45%, transparent); }
+.chip.amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.chip.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+h1 { font-weight: 500; font-size: clamp(32px, 6.4vw, 56px); line-height: 1.05; letter-spacing: -0.025em; text-wrap: balance; }
+.lede { max-width: 60ch; font-size: 16px; line-height: 1.65; color: var(--text-muted); }
+.tiles { width: 100%; max-width: 720px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--line); background: var(--surface-2); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.tile .v { font-size: 20px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile.green .v { color: var(--green-bright); }
+.tile .u { font-size: 11px; color: var(--text-faint); }
+.notice { width: 100%; max-width: 720px; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); background: var(--surface-2); padding: 9px 12px; font-size: 13px; line-height: 1.5; text-align: left; }
+.notice.green { border-color: color-mix(in srgb, var(--green-bright) 45%, transparent); color: var(--green-bright); }
+.hint { display: flex; gap: 12px; align-items: baseline; border: 1px solid var(--line); border-left: 2px solid var(--green-bright); background: var(--surface); padding: 12px 14px; }
+.hint .k { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--green-bright); flex: none; }
+
+/* cards */
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+.card { position: relative; border: 1px solid var(--line); background: linear-gradient(var(--card-top), var(--card-bottom)); padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card::before { content: ""; position: absolute; inset: -6px; pointer-events: none;
+  background:
+    linear-gradient(var(--bracket), var(--bracket)) left top / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) left top / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right top / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) right top / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) left bottom / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) left bottom / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right bottom / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) right bottom / 1px 10px no-repeat; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+h2 { font-size: 18px; font-weight: 500; line-height: 1.35; letter-spacing: -0.025em; }
+.step-n { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--green-bright); }
+.small { font-size: 13px; line-height: 1.55; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row.fill > .btn { flex: 1 1 150px; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.kv > div { border: 1px solid var(--line); background: var(--surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kv .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.btn { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; line-height: 20px; padding: 10px 16px; border-radius: 3px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.btn.primary { border-color: var(--btn-bg); background: var(--btn-bg); color: var(--green-ink); box-shadow: 0 10px 30px var(--green-glow); }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.field { border: 1px solid var(--line); background: var(--input-bg); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12.5px; color: var(--text-muted); }
+.field .line { display: flex; align-items: baseline; gap: 10px; }
+.field input { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--text); font: 500 26px/1.3 var(--sans); padding: 0; font-variant-numeric: tabular-nums; }
+.field .unit { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--mono); background: var(--input-bg); color: var(--text); border: 1px solid var(--line); padding: 9px 10px; }
+.tiers { display: flex; flex-direction: column; border: 1px solid var(--line); }
+.tier { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tier + .tier { border-top: 1px solid var(--line); }
+.tier.on { color: var(--text); background: var(--surface-2); }
+.tier.on::after { content: "Your tier"; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--green-bright); }
+.meter { display: flex; gap: 3px; height: 22px; }
+.meter i { flex: 1 1 0; min-width: 2px; background: var(--surface-2); border: 1px solid var(--line); }
+.meter i.full { background: var(--green-bright); border-color: var(--green-bright); }
+.meter i.bonus { background: var(--amber); border-color: var(--amber); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.choice { display: flex; align-items: flex-start; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 12px 14px; cursor: pointer; font-size: 14px; min-width: 0; }
+.choice > span:first-child { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.choice b { font-weight: 600; }
+.choice small { font-size: 12.5px; color: var(--text-muted); }
+.choice .radio { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 1px solid var(--line-strong); }
+.choice[aria-pressed="true"] { border-color: var(--green-bright); background: var(--surface-2); }
+.choice[aria-pressed="true"] .radio { border-color: var(--green-bright); background: var(--green-bright); }
+.result { border: 1px solid var(--line); border-left: 2px solid var(--green-bright); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.result.no { border-left-color: var(--red); } .result.warn { border-left-color: var(--amber); }
+.result .big { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.confirm { border: 1px solid color-mix(in srgb, var(--red) 55%, transparent); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.5; }
+.log li { padding: 8px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.log li:first-child { border-top: 0; padding-top: 0; }
+.log li span:first-child { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.site-foot { background: var(--footer-bg); color: var(--footer-fg); font-size: 12.5px; line-height: 1.6; padding-block: 22px; overflow-wrap: anywhere; }
+@media (max-width: 880px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .brand img { height: 32px; }
+  .slash { display: none; } .tabs { margin-left: 0; width: 100%; }
+  .tiles { grid-template-columns: minmax(0, 1fr); }
+  .tile { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+  .card { padding: 16px; } .ink { padding-block: 28px 44px; }
+}
+@media (prefers-reduced-motion: no-preference) { .btn, .choice, .tab { transition: border-color .15s, background-color .15s; } }
+</style>
+<style>
+/* ForestSwap additions. Ground colour is Forest Ink; accent is Signal Lime; text is Birch. */
+:root { --bg: #0B0F08; --paper: #10150d; --footer-bg: #070a05; }
+:root[data-forest="light"] { --bg: #F2F6EE; --paper: #fbfdf9; }
+.testnet { width: 100%; border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); color: var(--amber); background: var(--surface-2); padding: 10px 14px; font-size: 14px; font-weight: 500; line-height: 1.5; text-align: left; }
+.hero { align-items: stretch; }
+.hero-text { align-items: flex-start; text-align: left; }
+.hero-text .chips { justify-content: flex-start; }
+.tiles, .notice { max-width: none; }
+.swap-arrow { align-self: center; color: var(--text-faint); font-size: 18px; line-height: 1; }
+.field.readonly { background: var(--surface-2); }
+.field .out { flex: 1 1 auto; min-width: 0; font: 500 26px/1.3 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts { display: flex; flex-direction: column; border: 1px solid var(--line); }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.facts > div + div { border-top: 1px solid var(--line); }
+.facts b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; text-align: right; }
+.paid { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.copy { font-size: 11.5px; padding: 3px 9px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="inner">
+    <div class="brand">
+      <img class="on-black" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjRjJGNkVFIiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiNBMkNDM0UiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
+      <img class="on-white" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjMEIwRjA4IiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiM1ODhCM0MiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
+    </div>
+    <span class="slash">// ForestSwap · gasless swap demo</span>
+    <div class="tabs" role="group" aria-label="Mode">
+      <button class="tab" id="mode-sim" type="button" aria-pressed="true">Simulation</button>
+      <button class="tab" id="mode-live" type="button" aria-pressed="false">Live testnet</button>
+      <button class="icon-btn" id="b-theme" type="button" aria-label="Switch to light theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="ink">
+  <div class="inner">
+    <section class="hero">
+      <div class="hero-text">
+        <div class="chips">
+          <span class="chip">// ForestSwap</span>
+          <span class="chip amber dot" id="state-chip">Simulation</span>
+        </div>
+        <h1>Swap without holding gas. <span class="dim">A sponsor pays the fee.</span></h1>
+        <p class="lede">ForestSwap is a demo by Forest Staking for the Pharos Atlantic testnet. A wallet that holds test USDC and no gas token swaps into PROS, the native token. The network fee is paid by a sponsor, using Pharos sponsored transactions (type 0x53).</p>
+      </div>
+      <div class="testnet" role="note"><strong>Testnet demo.</strong> Test tokens have no value. tUSDC is not USDC. The contracts are not audited. Do not send real funds to anything on this page.</div>
+      <div class="tiles" aria-live="polite">
+        <div class="tile"><span class="label">Sponsored transactions</span><span class="v" id="t-count">0</span><span class="u">sent from this page</span></div>
+        <div class="tile green"><span class="label">Gas the sponsor paid</span><span class="v" id="t-sponsor">0</span><span class="u">PROS</span></div>
+        <div class="tile"><span class="label">Gas you paid</span><span class="v" id="t-you">0</span><span class="u">PROS</span></div>
+      </div>
+      <div class="notice" id="banner"></div>
+    </section>
+
+    <div class="hint" aria-live="polite"><span class="k">NEXT</span><span id="hint">Create a test wallet.</span></div>
+
+    <div class="cols">
+      <div class="col">
+        <section class="card">
+          <div class="card-head"><h2>Your test wallet <span class="dim">with no gas.</span></h2><span class="step-n">01</span></div>
+          <div class="kv">
+            <div><span class="label">Address</span><span class="v hash" id="w-addr">none yet</span></div>
+            <div><span class="label">Gas token (PROS)</span><span class="v" id="w-native">0</span></div>
+            <div><span class="label">Test USDC</span><span class="v" id="w-usdc">0</span></div>
+          </div>
+          <div class="row">
+            <span class="label">On-chain account</span>
+            <span class="chip" id="w-act">no wallet</span>
+          </div>
+          <div class="row fill">
+            <button class="btn primary" id="b-create" type="button">Create a test wallet</button>
+            <button class="btn" id="b-activate" type="button">Activate the wallet</button>
+            <button class="btn" id="b-refresh" type="button">Check again</button>
+          </div>
+          <div id="act-box" hidden></div>
+          <p class="small dim" id="w-note"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Get test USDC <span class="dim">from the pool.</span></h2><span class="step-n">02</span></div>
+          <p class="small muted">The pool gives 100 tUSDC per request, at most three times per address. The request is a sponsored transaction, so it costs you no gas.</p>
+          <div class="kv">
+            <div><span class="label">Requests left</span><span class="v" id="d-left">3</span></div>
+            <div><span class="label">Per request</span><span class="v">100 tUSDC</span></div>
+          </div>
+          <div class="row fill"><button class="btn primary" id="b-drip" type="button">Get 100 test USDC</button></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>How it works <span class="dim">in three lines.</span></h2><span class="step-n">i</span></div>
+          <ol class="steps">
+            <li><strong>One contract.</strong> Getting test USDC and swapping both call ForestSwap, so a sponsor only has to trust one address.</li>
+            <li><strong>One signature instead of an approval.</strong> The swap carries a permit you sign in the browser, so there is no separate approve transaction.</li>
+            <li><strong>The sponsor pays.</strong> Each transaction names a sponsor as its payer. The sponsor agrees before the swap runs, and the fee comes from its balance, not yours.</li>
+          </ol>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card">
+          <div class="card-head"><h2>Swap <span class="dim">test USDC for PROS.</span></h2><span class="step-n">03</span></div>
+          <div class="field">
+            <label for="i-amount">You sell</label>
+            <div class="line"><input id="i-amount" type="text" inputmode="decimal" value="10" autocomplete="off"><span class="unit">tUSDC</span></div>
+          </div>
+          <span class="swap-arrow" aria-hidden="true">&darr;</span>
+          <div class="field readonly">
+            <span class="label">You receive, about</span>
+            <div class="line"><span class="out" id="q-out">0</span><span class="unit">PROS</span></div>
+          </div>
+          <div class="facts">
+            <div><span>Least you will accept (1% tolerance)</span><b id="q-min">0 PROS</b></div>
+            <div><span>Pool</span><b id="q-pool">0 tUSDC / 0 PROS</b></div>
+            <div><span>Pool fee</span><b>0.3%, stays in the pool</b></div>
+            <div><span>Gas payer</span><b id="q-payer">a sponsor</b></div>
+          </div>
+          <div class="row">
+            <span class="label">Sponsor's answer</span>
+            <span class="chip" id="p-pill">no wallet</span>
+          </div>
+          <p class="small muted num" id="p-detail"></p>
+          <div class="row fill"><button class="btn primary" id="b-swap" type="button">Swap</button></div>
+          <div id="result" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Activity <span class="dim">on this page.</span></h2><span class="step-n">04</span></div>
+          <ul class="log" id="log"><li><span>start</span><span>Nothing yet. Create a test wallet to begin.</span></li></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="inner" id="foot"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const GWEI = 10n ** 9n, ETH = 10n ** 18n, USDC = 10n ** 6n;
+const DRIP = 100n * USDC, MAX_DRIPS = 3, MAX_IN = 300n * USDC, FEE_BPS = 30n, SLIPPAGE_BPS = 100n;
+
+// ---------- theme: dark by default, like Forest's site, with the same toggle ----------
+function setTheme(mode) {
+  if (mode === 'light') document.documentElement.dataset.forest = 'light'; else delete document.documentElement.dataset.forest;
+  $('b-theme').setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+  try { localStorage.setItem('forestswap-demo-theme', mode); } catch (_) { /* not remembered */ }
+}
+try { if (localStorage.getItem('forestswap-demo-theme') === 'light') setTheme('light'); } catch (_) { /* default dark */ }
+$('b-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.forest === 'light' ? 'dark' : 'light'));
+
+// ---------- formatting ----------
+function fmtUnits(v, decimals, dp) {
+  v = BigInt(v); const neg = v < 0n; if (neg) v = -v;
+  const one = 10n ** BigInt(decimals);
+  const whole = v / one; const frac = (v % one).toString().padStart(decimals, '0').slice(0, dp).replace(/0+$/, '');
+  return (neg ? '-' : '') + whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac : '');
+}
+const fmtUsdc = (v) => fmtUnits(v, 6, 6);
+// Native amounts: tiny balances are shown in wei, so "1 wei" is never rounded to "0".
+function fmtNative(wei, dp = 9) {
+  wei = BigInt(wei);
+  if (wei !== 0n && (wei < 0n ? -wei : wei) < GWEI) return wei.toString() + ' wei';
+  return fmtUnits(wei, 18, dp);
+}
+const withUnit = (wei) => { const t = fmtNative(wei); return t.endsWith('wei') ? t : t + ' PROS'; };
+function parseUsdc(text) {
+  const t = String(text).trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,6})?$/.test(t)) return null;
+  const [a, b = ''] = t.split('.');
+  return BigInt(a) * USDC + BigInt(b.padEnd(6, '0'));
+}
+const short = (a) => (a ? a.slice(0, 8) + '…' + a.slice(-6) : 'none yet');
+
+// ---------- the pool's pricing rule, the same arithmetic as ForestSwap._amountOut ----------
+function quoteOut(amountIn, reserveIn, reserveOut) {
+  if (reserveIn === 0n || reserveOut === 0n) return 0n;
+  const inAfterFee = amountIn * (10000n - FEE_BPS);
+  return (inAfterFee * reserveOut) / (reserveIn * 10000n + inAfterFee);
+}
+const minOut = (quote) => (quote * (10000n - SLIPPAGE_BPS)) / 10000n;
+
+const REASONS = {
+  NEEDS_ACTIVATION: 'This wallet does not exist on-chain yet. Sponsorship pays gas, but it does not create the account. Activate the wallet first.',
+  NOT_ALLOWLISTED: 'The sponsor has not allowlisted ForestSwap yet, so it would decline. Nothing was sent.',
+  WOULD_DECLINE: 'The sponsor would decline this transaction. Nothing was sent.',
+  DripLimitReached: 'This address has had its three requests.',
+  SlippageExceeded: 'The price moved past the least you would accept. Nothing was swapped.',
+  InsufficientBalance: 'The wallet does not hold that much test USDC.',
+  InsufficientAllowance: 'The permit signature was not accepted.',
+  BadAmount: 'The amount must be above zero and at most 300 tUSDC.',
+  NoLiquidity: 'The pool has no liquidity yet.',
+  PoolPaused: 'The pool is paused by its owner.',
+  Expired: 'The swap deadline passed before it was included.',
+};
+
+// =====================================================================
+// Simulation: the same rules as ForestSwap.sol, kept in memory. Nothing is sent anywhere.
+// =====================================================================
+function makeSim() {
+  // Gas used is typical of local test runs; the price is the 1 gwei that Atlantic settled at.
+  const GAS = { drip: 104000n, swap: 112000n }, PRICE = 1n * GWEI;
+  const SPONSOR = 'the simulated sponsor';
+  const s = { address: null, native: 0n, usdc: 0n, drips: 0, activated: false, reserveUsdc: 2000n * USDC, reserveNative: ETH / 50n };
+  const hash = () => '0x' + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const blocked = () => (!s.activated ? { verdict: 'NOT_SENT', reason: 'NEEDS_ACTIVATION' } : null);
+  return {
+    kind: 'sim', payerLabel: SPONSOR,
+    async init() {},
+    async state() {
+      return { address: s.address, native: s.native, usdc: s.usdc, dripsLeft: MAX_DRIPS - s.drips, activated: s.activated,
+        reserveUsdc: s.reserveUsdc, reserveNative: s.reserveNative, allowlisted: true };
+    },
+    async createWallet() { s.address = '0x' + hash().slice(2, 42); return s.address; },
+    async activate() { s.activated = true; s.native += 1n; return { note: 'Simulated: the demo operator sent this wallet 1 wei, so the account now exists. 1 wei cannot pay for any transaction.' }; },
+    async check(kind, usdcIn) {
+      if (!s.activated) return { ok: false, reason: 'NEEDS_ACTIVATION' };
+      if (kind === 'drip') return s.drips >= MAX_DRIPS ? { ok: false, reason: 'DripLimitReached' } : { ok: true };
+      if (usdcIn === 0n || usdcIn > MAX_IN) return { ok: false, reason: 'BadAmount' };
+      if (usdcIn > s.usdc) return { ok: false, reason: 'InsufficientBalance' };
+      return { ok: true };
+    },
+    async drip() {
+      const no = blocked(); if (no) return no;
+      if (s.drips >= MAX_DRIPS) return { verdict: 'NOT_SENT', reason: 'DripLimitReached' };
+      s.drips++; s.usdc += DRIP;
+      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.drip * PRICE, senderPaidWei: 0n, usdcDelta: DRIP, nativeDelta: 0n, hash: hash(), payer: SPONSOR };
+    },
+    async swap(usdcIn) {
+      const no = blocked(); if (no) return no;
+      const c = await this.check('swap', usdcIn); if (!c.ok) return { verdict: 'NOT_SENT', reason: c.reason };
+      const out = quoteOut(usdcIn, s.reserveUsdc, s.reserveNative);
+      s.usdc -= usdcIn; s.native += out; s.reserveUsdc += usdcIn; s.reserveNative -= out;
+      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.swap * PRICE, senderPaidWei: 0n, usdcDelta: -usdcIn, nativeDelta: out, hash: hash(), payer: SPONSOR };
+    },
+  };
+}
+
+// =====================================================================
+// Live: ForestSwap on Pharos Atlantic, sponsored by TargetedSponsor. Browser wallets cannot sign
+// type 0x53 yet, so the test wallet's key is created in this browser, kept in this browser's
+// storage, and is for testnet use only.
+// =====================================================================
+const LIVE = { rpcUrl: 'https://atlantic.dplabs-internal.com', chainId: 688689, explorer: 'https://atlantic.pharosscan.xyz',
+  faucet: 'https://testnet.pharosnetwork.xyz', sponsor: '0x78e4F60a08118F57b63f063bAC296cC38a4adA66', pool: '', token: '' };
+const TARGETED_TOPIC = '0xb0cea34ae7776e233b4853d167b84e1b3c2cf280c406f3686b704fe85a9cf47b';
+// Test vector from the Pharos sponsored-transaction proposal. The key is the public 0x11..11 test key.
+const VECTOR = { key: '0x' + '11'.repeat(32), payer: '0x1563915e194D8CfBA1943570603F7606A3115508',
+  payerData: '0x8db884349cab407ff72e20e2210dce9c197fb20972669e5229c63b6797a9786813be0756a50d40116344bea784813e3edc06c12297b69c28bb517609c3da324f00',
+  hash: '0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe' };
+
+function makeLive() {
+  const E = window.ethers;
+  const CTX = 'tuple(uint256 chainId, address sender, uint64 nonce, uint64 gasLimit, uint256 maxFeePerGas, uint256 effectivePriorityFeePerGas, tuple(address to, uint256 value, bytes data)[] calls, bytes payerData)';
+  const W = new E.Interface([`function willPay(${CTX} ctx) returns (bool)`, 'function sponsoredTarget(address) view returns (address)']);
+  const P = new E.Interface([
+    'function drip()',
+    'function swapUsdcForNative(uint256 usdcIn, uint256 minNativeOut, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)',
+    'function reserves() view returns (uint256 reserveUsdc, uint256 reserveNative)',
+    'function dripsLeft(address) view returns (uint8)',
+    'event Swapped(address indexed trader, bool usdcIn, uint256 amountIn, uint256 amountOut, uint256 reserveUsdc, uint256 reserveNative)',
+    'error PoolPaused()', 'error Reentrancy()', 'error DripLimitReached()', 'error Expired()', 'error BadAmount()', 'error NoLiquidity()',
+    'error SlippageExceeded(uint256 amountOut, uint256 minAmountOut)', 'error TransferFailed()', 'error NativeSendFailed()',
+    'error InsufficientBalance()', 'error InsufficientAllowance()',
+  ]);
+  const T = new E.Interface(['function balanceOf(address) view returns (uint256)', 'function nonces(address) view returns (uint256)']);
+  let wallet = null, id = 0;
+
+  async function rpc(method, params = []) {
+    const res = await fetch(LIVE.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
+    const body = await res.json();
+    if (body.error) { const err = new Error(body.error.message || method + ' failed'); err.data = body.error.data; throw err; }
+    return body.result;
+  }
+  const read = async (to, iface, fn, args = []) => iface.decodeFunctionResult(fn, await rpc('eth_call', [{ to, data: iface.encodeFunctionData(fn, args) }, 'latest']));
+  async function receipt(hash) {
+    for (let i = 0; i < 60; i++) { const r = await rpc('eth_getTransactionReceipt', [hash]); if (r) return r; await new Promise((ok) => setTimeout(ok, 1500)); }
+    throw new Error('No receipt yet for ' + hash + '. Check the explorer before trying again.');
+  }
+  // Minimal RLP integers: zero is the empty string, and r and s lose their leading zero bytes.
+  const u = (v) => { const n = BigInt(v); if (n === 0n) return '0x'; let h = n.toString(16); if (h.length % 2) h = '0' + h; return '0x' + h; };
+  function sign53(w, tx) {
+    const head = [u(tx.chainId), u(tx.nonce), u(tx.maxPriorityFeePerGas), u(tx.maxFeePerGas), u(tx.gasLimit), tx.to ? tx.to.toLowerCase() : '0x', u(tx.value), tx.data, [], tx.payer.toLowerCase(), tx.payerData];
+    const digest = E.keccak256(E.concat(['0x53', E.encodeRlp(head)]));
+    const sig = w.signingKey.sign(digest);
+    const raw = E.concat(['0x53', E.encodeRlp([...head, u(sig.yParity), u(sig.r), u(sig.s)])]);
+    return { raw, hash: E.keccak256(raw) };
+  }
+  function selfcheck() {
+    const w = new E.Wallet(VECTOR.key);
+    return sign53(w, { chainId: 1337n, nonce: 0n, maxPriorityFeePerGas: 1n, maxFeePerGas: 10n, gasLimit: 50000n, to: null, value: 0n, data: '0x6000', payer: VECTOR.payer, payerData: VECTOR.payerData }).hash === VECTOR.hash;
+  }
+  const errorName = (err) => { try { const p = err && err.data ? P.parseError(err.data) : null; return p ? p.name : null; } catch (_) { return null; } };
+  async function account() {
+    const [bal, nonce] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), rpc('eth_getTransactionCount', [wallet.address, 'latest'])]);
+    return { native: BigInt(bal), activated: BigInt(bal) > 0n || BigInt(nonce) > 0n };
+  }
+  const allowlisted = async () => { const r = await read(LIVE.sponsor, W, 'sponsoredTarget', [LIVE.pool]); return r[0].toLowerCase() === LIVE.pool.toLowerCase(); };
+
+  // Preview: does the account exist, does the call succeed on its own, and will the sponsor pay?
+  async function build(data) {
+    const acct = await account();
+    if (!acct.activated) return { ok: false, reason: 'NEEDS_ACTIVATION' };
+    try { await rpc('eth_call', [{ from: wallet.address, to: LIVE.pool, data }, 'latest']); }
+    catch (err) { return { ok: false, reason: errorName(err) || 'CALL_REVERTS', detail: err.message }; }
+    const [nonce, gp] = await Promise.all([rpc('eth_getTransactionCount', [wallet.address, 'pending']), rpc('eth_gasPrice')]);
+    const maxFee = BigInt(gp);
+    let gasLimit = 200000n;
+    try {
+      const est = await rpc('eth_estimateGas', [{ from: wallet.address, to: LIVE.pool, data, value: '0x0', maxFeePerGas: E.toQuantity(maxFee), maxPriorityFeePerGas: '0x0', payer: LIVE.sponsor, payerData: '0x' }, 'latest']);
+      gasLimit = BigInt(est) * 12n / 10n;
+    } catch (_) { /* a call the sponsor declines cannot be estimated; the willPay check below says so */ }
+    const tx = { chainId: BigInt(LIVE.chainId), nonce: BigInt(nonce), maxPriorityFeePerGas: 0n, maxFeePerGas: maxFee, gasLimit, to: LIVE.pool, value: 0n, data, payer: LIVE.sponsor, payerData: '0x' };
+    const ctx = { chainId: tx.chainId, sender: wallet.address, nonce: tx.nonce, gasLimit, maxFeePerGas: maxFee, effectivePriorityFeePerGas: 0n, calls: [{ to: LIVE.pool, value: 0n, data }], payerData: '0x' };
+    let willPay = false;
+    try { const raw = await rpc('eth_call', [{ from: wallet.address, to: LIVE.sponsor, data: W.encodeFunctionData('willPay', [ctx]) }, 'latest']); willPay = raw.length === 66 && BigInt(raw) === 1n; } catch (_) { willPay = false; }
+    if (!willPay) return { ok: false, reason: (await allowlisted()) ? 'WOULD_DECLINE' : 'NOT_ALLOWLISTED' };
+    return { ok: true, tx };
+  }
+  async function sponsored(data) {
+    const b = await build(data);
+    if (!b.ok) return { verdict: 'NOT_SENT', reason: b.reason, detail: b.detail };
+    const [bal0, usdc0] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), read(LIVE.token, T, 'balanceOf', [wallet.address])]);
+    const signed = sign53(wallet, b.tx);
+    try { await rpc('eth_sendRawTransaction', [signed.raw]); } catch (err) { return { verdict: 'REJECTED', error: err.message, hash: null }; }
+    const r = await receipt(signed.hash);
+    const [bal1, usdc1] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), read(LIVE.token, T, 'balanceOf', [wallet.address])]);
+    const status = Number(BigInt(r.status)); const fee = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0);
+    const approved = (r.logs || []).some((l) => l.address.toLowerCase() === LIVE.sponsor.toLowerCase() && l.topics[0] === TARGETED_TOPIC);
+    // Native coin the swap itself paid out, from the pool's own log, so it is not mistaken for a gas refund.
+    let received = 0n;
+    for (const l of r.logs || []) { if (l.address.toLowerCase() !== LIVE.pool.toLowerCase()) continue; try { const p = P.parseLog({ topics: l.topics, data: l.data }); if (p && p.name === 'Swapped' && p.args.usdcIn) received += p.args.amountOut; } catch (_) { /* another log */ } }
+    const nativeDelta = BigInt(bal1) - BigInt(bal0);
+    return { verdict: approved ? (status === 1 ? 'SPONSORED_SUCCESS' : 'SPONSORED_APP_REVERT') : (status === 1 ? 'SUCCESS_UNATTRIBUTED' : 'SPONSOR_DECLINED'),
+      feeWei: fee, senderPaidWei: received - nativeDelta, usdcDelta: usdc1[0] - usdc0[0], nativeDelta, hash: r.transactionHash, payer: 'TargetedSponsor ' + short(LIVE.sponsor) };
+  }
+  async function swapData(usdcIn) {
+    const [res, nonce, block] = await Promise.all([read(LIVE.pool, P, 'reserves'), read(LIVE.token, T, 'nonces', [wallet.address]), rpc('eth_getBlockByNumber', ['latest', false])]);
+    const quote = quoteOut(usdcIn, res[0], res[1]);
+    const deadline = BigInt(block.timestamp) + 600n; // on the chain's clock, not this computer's
+    const domain = { name: 'Forest Test USDC', version: '1', chainId: LIVE.chainId, verifyingContract: LIVE.token };
+    const types = { Permit: [{ name: 'owner', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'nonce', type: 'uint256' }, { name: 'deadline', type: 'uint256' }] };
+    const sig = wallet.signingKey.sign(E.TypedDataEncoder.hash(domain, types, { owner: wallet.address, spender: LIVE.pool, value: usdcIn, nonce: nonce[0], deadline }));
+    return P.encodeFunctionData('swapUsdcForNative', [usdcIn, minOut(quote), deadline, sig.v, sig.r, sig.s]);
+  }
+
+  return {
+    kind: 'live', payerLabel: 'TargetedSponsor ' + short(LIVE.sponsor),
+    async init() {
+      try { const r = await fetch('../deployments/forestswap-' + LIVE.chainId + '.json'); if (r.ok) { const d = await r.json(); LIVE.pool = d.forestSwap || ''; LIVE.token = d.testUsdc || ''; } } catch (_) { /* no deployment file beside this page */ }
+      if (!LIVE.pool || !LIVE.token) throw new Error('ForestSwap is not deployed on the testnet yet, so there is nothing live to connect to.');
+      if (!selfcheck()) throw new Error('The 0x53 encoder check failed in this browser.');
+      if (BigInt(await rpc('eth_chainId')) !== BigInt(LIVE.chainId)) throw new Error('The RPC is not Pharos Atlantic.');
+      try { const k = localStorage.getItem('forestswap-demo-key'); if (k) wallet = new E.Wallet(k); } catch (_) { /* storage unavailable */ }
+    },
+    async state() {
+      const [res, listed] = await Promise.all([read(LIVE.pool, P, 'reserves'), allowlisted().catch(() => false)]);
+      const base = { address: wallet ? wallet.address : null, native: 0n, usdc: 0n, dripsLeft: MAX_DRIPS, activated: false, reserveUsdc: res[0], reserveNative: res[1], allowlisted: listed };
+      if (!wallet) return base;
+      const [acct, bal, left] = await Promise.all([account(), read(LIVE.token, T, 'balanceOf', [wallet.address]), read(LIVE.pool, P, 'dripsLeft', [wallet.address])]);
+      return { ...base, native: acct.native, activated: acct.activated, usdc: bal[0], dripsLeft: Number(left[0]) };
+    },
+    async createWallet() {
+      wallet = E.Wallet.createRandom();
+      try { localStorage.setItem('forestswap-demo-key', wallet.privateKey); } catch (_) { /* kept for this visit only */ }
+      return wallet.address;
+    },
+    async activate() {
+      return { address: wallet.address, link: LIVE.faucet,
+        note: 'A new account has to receive something once before the network will accept a transaction from it. Sponsorship pays gas, but it does not create the account. Either ask the demo operator to send this address 1 wei, or request test PROS for it from the Pharos faucet. Then press “Check again”.' };
+    },
+    async check(kind, usdcIn) {
+      const b = await build(kind === 'drip' ? P.encodeFunctionData('drip') : await swapData(usdcIn));
+      return b.ok ? { ok: true } : { ok: false, reason: b.reason };
+    },
+    async drip() { return sponsored(P.encodeFunctionData('drip')); },
+    async swap(usdcIn) { return sponsored(await swapData(usdcIn)); },
+    explorerTx: (h) => LIVE.explorer + '/tx/' + h,
+  };
+}
+
+// =====================================================================
+// Page
+// =====================================================================
+let be = makeSim();
+let st = null, busy = false;
+const totals = { count: 0, sponsor: 0n, you: 0n };
+const logLines = [];
+
+function log(text) {
+  const t = new Date().toTimeString().slice(0, 5);
+  logLines.unshift([t, text]);
+  $('log').innerHTML = '';
+  for (const [a, b] of logLines.slice(0, 40)) { const li = document.createElement('li'); const s1 = document.createElement('span'); const s2 = document.createElement('span'); s1.textContent = a; s2.textContent = b; li.append(s1, s2); $('log').append(li); }
+}
+function tally(r) {
+  if (r.verdict === 'SPONSORED_SUCCESS' || r.verdict === 'SPONSORED_APP_REVERT') { totals.count++; totals.sponsor += r.feeWei; }
+  if (r.senderPaidWei && r.senderPaidWei > 0n) totals.you += r.senderPaidWei;
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+function showResult(r, what, before) {
+  const box = $('result'); box.hidden = false; box.innerHTML = '';
+  const div = el('div', 'result');
+  const big = el('div', 'paid'); const sub = el('div', 'small muted num');
+  if (r.verdict === 'SPONSORED_SUCCESS') {
+    big.textContent = `Gas was paid by ${r.payer}: ${withUnit(r.feeWei)}. You paid ${r.senderPaidWei > 0n ? withUnit(r.senderPaidWei) : '0'}.`;
+    sub.textContent = `${what} done. Test USDC ${fmtUsdc(before.usdc)} → ${fmtUsdc(before.usdc + r.usdcDelta)}; PROS ${fmtNative(before.native)} → ${fmtNative(before.native + r.nativeDelta)}.`;
+  } else if (r.verdict === 'SPONSORED_APP_REVERT') {
+    div.className = 'result warn';
+    big.textContent = `The pool rejected the call after the sponsor had agreed to pay. Gas of ${withUnit(r.feeWei)} was paid by ${r.payer}; you paid 0.`;
+    sub.textContent = 'A sponsor agrees before the call runs, so a call that fails still costs the sponsor.';
+  } else if (r.verdict === 'SPONSOR_DECLINED') {
+    div.className = 'result no';
+    big.textContent = `The sponsor declined. The wallet itself paid ${withUnit(r.senderPaidWei)} for the failed attempt.`;
+    sub.textContent = 'On Pharos a declined transaction is still included, fails, and is charged to the sender.';
+  } else if (r.verdict === 'REJECTED') {
+    div.className = 'result no';
+    big.textContent = 'The network refused the transaction before it was included. Nobody paid anything.';
+    sub.textContent = r.error || '';
+  } else if (r.verdict === 'NOT_SENT') {
+    div.className = 'result warn';
+    big.textContent = 'Not sent.';
+    sub.textContent = REASONS[r.reason] || r.detail || r.reason;
+  } else {
+    big.textContent = `${what} was included, but this page could not confirm who paid from the receipt. Fee: ${withUnit(r.feeWei)}; the wallet's gas cost: ${withUnit(r.senderPaidWei)}.`;
+  }
+  div.append(big, sub);
+  if (r.hash && be.explorerTx) { const a = el('a', 'hash', r.hash); a.href = be.explorerTx(r.hash); a.target = '_blank'; a.rel = 'noopener'; div.append(el('div', 'small muted', 'View on the explorer:'), a); }
+  else if (r.hash) div.append(el('div', 'hash dim', 'simulated transaction ' + r.hash.slice(0, 18) + '… (no explorer link in the simulation)'));
+  box.append(div);
+}
+
+function currentAmount() { return parseUsdc($('i-amount').value); }
+
+function renderQuote() {
+  if (!st) return;
+  const amount = currentAmount();
+  const quote = amount ? quoteOut(amount, st.reserveUsdc, st.reserveNative) : 0n;
+  $('q-out').textContent = amount ? fmtNative(quote, 12) : '0';
+  $('q-min').textContent = amount ? withUnit(minOut(quote)) : '0 PROS';
+  $('q-pool').textContent = `${fmtUsdc(st.reserveUsdc)} tUSDC / ${fmtNative(st.reserveNative)} PROS`;
+  $('q-payer').textContent = be.payerLabel;
+}
+
+let previewSeq = 0;
+async function refreshPreview() {
+  const pill = $('p-pill'), detail = $('p-detail'); const seq = ++previewSeq;
+  const set = (cls, text, note) => { if (seq !== previewSeq) return; pill.className = cls; pill.textContent = text; detail.textContent = note; };
+  if (!st || !st.address) return set('chip', 'no wallet', '');
+  const amount = currentAmount();
+  if (amount === null) return set('chip', 'enter an amount', 'Use a number such as 10, with up to six decimal places.');
+  if (!st.activated) return set('chip dot amber', 'needs activation', REASONS.NEEDS_ACTIVATION);
+  if (st.usdc === 0n) return set('chip', 'no test USDC yet', 'Get test USDC first.');
+  try {
+    const c = await be.check('swap', amount);
+    if (c.ok) set('chip dot green', 'will pay', `${be.payerLabel} would pay the gas for this swap. Only the decision when the transaction is included counts.`);
+    else set('chip dot ' + (c.reason === 'NOT_ALLOWLISTED' || c.reason === 'WOULD_DECLINE' ? 'red' : 'amber'), c.reason === 'NOT_ALLOWLISTED' || c.reason === 'WOULD_DECLINE' ? 'will decline' : 'will not be sent', REASONS[c.reason] || c.reason);
+  } catch (err) { set('chip', 'unavailable', err.message); }
+}
+
+function nextHint() {
+  if (!st.address) return 'Create a test wallet.';
+  if (!st.activated) return be.kind === 'live' ? 'Activate the wallet: it has to receive something once before the network accepts its transactions.' : 'Activate the wallet. In the simulation this is one click.';
+  if (st.usdc === 0n && st.dripsLeft > 0) return 'Get test USDC. The sponsor pays the gas for the request.';
+  if (st.usdc === 0n) return 'This address has used its three requests and holds no test USDC. Create a new test wallet to go again.';
+  return 'Swap test USDC for PROS, then read the line that says who paid the gas.';
+}
+
+async function render() {
+  st = await be.state();
+  const has = Boolean(st.address);
+  $('t-count').textContent = String(totals.count);
+  $('t-sponsor').textContent = fmtNative(totals.sponsor);
+  $('t-you').textContent = fmtNative(totals.you);
+  $('w-addr').textContent = has ? (be.kind === 'live' ? st.address : short(st.address)) : 'none yet';
+  $('w-native').textContent = fmtNative(st.native, 12);
+  $('w-usdc').textContent = fmtUsdc(st.usdc);
+  const act = $('w-act');
+  if (!has) { act.className = 'chip'; act.textContent = 'no wallet'; }
+  else if (st.activated) { act.className = 'chip dot green'; act.textContent = 'exists on-chain'; }
+  else { act.className = 'chip dot amber'; act.textContent = 'needs activation'; }
+  $('b-create').hidden = has;
+  $('b-activate').hidden = !has || st.activated; $('b-activate').disabled = busy;
+  $('b-refresh').hidden = be.kind !== 'live' || !has; $('b-refresh').disabled = busy;
+  if (st.activated) $('act-box').hidden = true;
+  $('w-note').textContent = be.kind === 'live'
+    ? 'This wallet’s key is created in your browser and kept in this browser’s storage, because browser wallets cannot sign type 0x53 transactions yet. It is for testnet use only. Never put real funds in it.'
+    : 'Simulated wallet and balances. Nothing on this page touches a real chain.';
+  $('d-left').textContent = String(st.dripsLeft);
+  $('b-drip').disabled = !has || busy || st.dripsLeft === 0;
+  $('b-swap').disabled = !has || busy;
+  $('hint').textContent = nextHint();
+  renderQuote();
+  await refreshPreview();
+}
+
+async function act(label, fn) {
+  if (busy) return; busy = true;
+  for (const id of ['b-drip', 'b-swap', 'b-activate', 'b-refresh']) $(id).disabled = true;
+  try { await fn(); } catch (err) { log(`${label} failed: ${err.message}`); const box = $('result'); box.hidden = false; box.innerHTML = ''; box.append(el('div', 'result no', err.message)); }
+  busy = false; await render();
+}
+const describe = (r) => (r.verdict === 'SPONSORED_SUCCESS' ? `gas ${withUnit(r.feeWei)} paid by ${r.payer}; you paid 0` : r.verdict === 'NOT_SENT' ? `not sent (${REASONS[r.reason] || r.reason})` : r.verdict.replace(/_/g, ' ').toLowerCase());
+
+$('b-create').addEventListener('click', () => act('Create wallet', async () => { const a = await be.createWallet(); $('result').hidden = true; log(`Created test wallet ${short(a)}. It holds no gas token and no test USDC.`); }));
+$('b-activate').addEventListener('click', () => act('Activate', async () => {
+  const r = await be.activate(); $('result').hidden = true; log(r.link ? 'Activation needed: this address has to receive something once.' : r.note);
+  const box = $('act-box'); box.hidden = false; box.innerHTML = '';
+  const d = el('div', 'result warn'); d.append(el('div', 'small', r.note));
+  if (r.address) {
+    const line = el('div', 'row'); const code = el('span', 'hash', r.address); const copy = el('button', 'copy', 'Copy address'); copy.type = 'button';
+    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.address); copy.textContent = 'Copied'; } catch (_) { copy.textContent = 'Select and copy the address'; } });
+    line.append(code, copy); d.append(line);
+  }
+  if (r.link) { const a = el('a', 'small', 'Open the Pharos testnet faucet'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; d.append(a); }
+  box.append(d);
+}));
+$('b-refresh').addEventListener('click', () => act('Refresh', async () => { log('Checked the wallet on-chain.'); }));
+$('b-drip').addEventListener('click', () => act('Get test USDC', async () => {
+  const before = { usdc: st.usdc, native: st.native };
+  const r = await be.drip(); tally(r); showResult(r, 'Request', before); log(`Get test USDC: ${describe(r)}.`);
+}));
+$('b-swap').addEventListener('click', () => act('Swap', async () => {
+  const amount = currentAmount();
+  if (amount === null || amount === 0n) throw new Error('Enter an amount of test USDC to sell, such as 10.');
+  const before = { usdc: st.usdc, native: st.native };
+  const r = await be.swap(amount); tally(r); showResult(r, 'Swap', before);
+  log(`Swap ${fmtUsdc(amount)} tUSDC: ${describe(r)}` + (r.verdict === 'SPONSORED_SUCCESS' ? `; received ${withUnit(r.nativeDelta + r.senderPaidWei)}.` : '.'));
+}));
+let typing = null;
+$('i-amount').addEventListener('input', () => { renderQuote(); clearTimeout(typing); typing = setTimeout(refreshPreview, 350); });
+
+async function setMode(kind) {
+  if (busy) return;
+  const next = kind === 'live' ? makeLive() : makeSim();
+  try { await next.init(); } catch (err) { $('banner').className = 'notice'; $('banner').textContent = 'Live testnet mode is not available here: ' + err.message + ' You are in the simulation.'; $('mode-live').disabled = !window.ethers || /not deployed/.test(err.message); return; }
+  be = next; totals.count = 0; totals.sponsor = 0n; totals.you = 0n; logLines.length = 0; $('result').hidden = true; $('act-box').hidden = true;
+  $('mode-sim').setAttribute('aria-pressed', String(kind === 'sim')); $('mode-live').setAttribute('aria-pressed', String(kind === 'live'));
+  $('state-chip').className = 'chip dot ' + (kind === 'live' ? 'green' : 'amber');
+  $('state-chip').textContent = kind === 'live' ? 'Testnet live' : 'Simulation';
+  $('banner').className = 'notice' + (kind === 'live' ? ' green' : '');
+  $('banner').textContent = kind === 'live'
+    ? 'Live on Pharos Atlantic testnet. Transactions are real testnet transactions sent from the test wallet in this browser.'
+    : 'Simulation. The pool follows the same rules as the contract, but the wallet, balances, fees and transactions on this page are made up and nothing is sent to a chain.';
+  $('foot').textContent = kind === 'live'
+    ? `ForestSwap ${LIVE.pool} · test USDC ${LIVE.token} · sponsor TargetedSponsor ${LIVE.sponsor} · chain ${LIVE.chainId} · 0x53 encoder check passed in this browser. Testnet demo by Forest Staking. Not audited.`
+    : 'ForestSwap is a gasless swap demo for Pharos native sponsored transactions (type 0x53), built by Forest Staking. Testnet only, not audited. Simulated fees use a 1 gwei gas price and are illustrative.';
+  log(kind === 'live' ? 'Connected to Pharos Atlantic.' : 'Simulation ready. Create a test wallet to begin.');
+  await render();
+}
+$('mode-sim').addEventListener('click', () => setMode('sim'));
+$('mode-live').addEventListener('click', () => setMode('live'));
+if (!window.ethers) $('mode-live').disabled = true;
+setMode('sim');
+})();
+</script>
+</body>
+</html>

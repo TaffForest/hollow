@@ -184,3 +184,122 @@ test('CLI end to end on anvil', { skip: !(artifactsReady && anvilReady) && 'need
   ok('sync', '--for', B.address, '--broadcast');
   assert.match(ok('preview', '--account', 'B'), /preview\s+InsufficientAllowance/);
 });
+
+// ForestSwap: deploy, seed, activate, drip and swap through the CLI. Gas is self-paid here,
+// because only a Pharos node accepts a 0x53 transaction; the sponsored path is exercised up to
+// the point of broadcast.
+test('ForestSwap CLI end to end on anvil', { skip: !(artifactsReady && anvilReady && existsSync(path.join(ROOT, 'out', 'ForestSwap.sol', 'ForestSwap.json'))) && 'needs anvil and forge build' }, async (t) => {
+  const port = PORT + 301;
+  const anvil = spawn(ANVIL, ['--port', String(port), '--chain-id', String(CHAIN_ID), '--silent'], { stdio: 'ignore' });
+  const deploymentFile = path.join(ROOT, 'deployments', `forestswap-${CHAIN_ID}.json`);
+  const evidenceFile = path.join(ROOT, 'evidence', `forestswap-${CHAIN_ID}.jsonl`);
+  t.after(() => {
+    anvil.kill();
+    rmSync(deploymentFile, { force: true });
+    rmSync(evidenceFile, { force: true });
+  });
+  const url = `http://127.0.0.1:${port}`;
+  const rpc = new Rpc(url);
+  for (let i = 0; i < 50; i++) {
+    try {
+      await rpc.call('eth_chainId');
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+
+  // DEMO is a brand-new wallet that has never received anything. A is funded by anvil.
+  const demo = ethers.Wallet.createRandom();
+  const trader = wallet(1);
+  const env = {
+    ...process.env,
+    PHAROS_RPC_URL: url,
+    HOLLOW_CHAIN_ID: String(CHAIN_ID),
+    FORESTSWAP: '',
+    FORESTSWAP_USDC: '',
+    PRIVATE_KEY_DEPLOYER: key(0),
+    PRIVATE_KEY_A: key(1),
+    PRIVATE_KEY_DEMO: demo.privateKey,
+  };
+  const cli = (...args) => {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'cli', 'hollow.mjs'), ...args], { env, encoding: 'utf8' });
+    return { code: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+  const ok = (...args) => {
+    const r = cli(...args);
+    assert.equal(r.code, 0, `hollow ${args.join(' ')}\n${r.out}`);
+    return r.out;
+  };
+
+  // Nothing is deployed by a dry run.
+  assert.match(ok('swap-deploy'), /Dry run/);
+  assert.ok(!existsSync(deploymentFile));
+  assert.match(cli('swap-status').out, /not deployed yet/);
+
+  ok('swap-deploy', '--broadcast');
+  const deployment = JSON.parse(readFileSync(deploymentFile, 'utf8'));
+  assert.ok(ethers.isAddress(deployment.forestSwap) && ethers.isAddress(deployment.testUsdc));
+  assert.equal(deployment.steps.length, 3);
+  assert.match(ok('swap-status'), /no liquidity yet/);
+
+  assert.match(ok('swap-seed'), /Dry run/);
+  ok('swap-seed', '--broadcast');
+  let status = ok('swap-status', '--account', 'DEMO');
+  assert.match(status, /reserves\s+2000\.0 tUSDC and 0\.02 /);
+  assert.match(status, /10 tUSDC buys 0\.000099205460778021 /);
+  assert.match(status, /could not read TargetedSponsor/); // there is no TargetedSponsor on a local chain
+  assert.match(status, /NEEDS_ONE_TIME_ACTIVATION/);
+
+  // A sponsored call from a wallet that does not exist on-chain is stopped before it is sent.
+  let r = cli('swap-drip', '--account', 'DEMO', '--broadcast');
+  assert.equal(r.code, 4, r.out);
+  assert.match(r.out, /NEEDS_ONE_TIME_ACTIVATION/);
+
+  // Activation is one wei from the deployer.
+  assert.match(ok('swap-activate', '--to', 'DEMO'), /Dry run/);
+  ok('swap-activate', '--to', 'DEMO', '--broadcast');
+  assert.equal(BigInt(await rpc.call('eth_getBalance', [demo.address, 'latest'])), 1n);
+  assert.match(ok('swap-status', '--account', 'DEMO'), /exists on-chain/);
+  assert.match(ok('swap-activate', '--to', 'DEMO', '--broadcast'), /Nothing to do/);
+
+  // Activated, but the pool is not allowlisted on this chain: the sponsor would decline, so
+  // nothing is sent.
+  r = cli('swap-drip', '--account', 'DEMO', '--broadcast');
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.out, /Not sent\. The sponsor would decline/);
+  assert.equal(BigInt(await rpc.call('eth_getTransactionCount', [demo.address, 'latest'])), 0n);
+
+  // Self-paid drip and swap from a funded account.
+  assert.match(ok('swap-drip', '--account', 'A', '--self-paid'), /Dry run/);
+  assert.match(ok('swap-drip', '--account', 'A', '--self-paid', '--broadcast'), /balance now 100\.0 tUSDC/);
+  assert.match(ok('swap', '--account', 'A', '--self-paid'), /Dry run/);
+  const nativeBefore = BigInt(await rpc.call('eth_getBalance', [trader.address, 'latest']));
+  const swapOut = ok('swap', '--account', 'A', '--amount', '10', '--self-paid', '--broadcast');
+  assert.match(swapOut, /tUSDC 100\.0 -> 90\.0/);
+  assert.match(swapOut, /Gas was paid by the wallet itself/);
+  const entries = readFileSync(evidenceFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const swapEntry = entries.find((e) => e.kind === 'swap');
+  assert.equal(swapEntry.nativeOut, '99205460778021');
+  assert.ok(BigInt(await rpc.call('eth_getBalance', [trader.address, 'latest'])) < nativeBefore + 99205460778021n, 'the trader paid its own gas');
+  // No approve transaction was sent: drip and swap are the trader's only two transactions.
+  assert.equal(BigInt(await rpc.call('eth_getTransactionCount', [trader.address, 'latest'])), 2n);
+
+  // A minimum output above the quote is caught by the preview and not sent.
+  r = cli('swap', '--account', 'A', '--amount', '10', '--min-out', '1', '--self-paid', '--broadcast');
+  assert.equal(r.code, 3, r.out);
+  assert.match(r.out, /SlippageExceeded/);
+  assert.match(r.out, /Not sent/);
+
+  // The drip limit: three per address, the fourth is caught by the preview.
+  ok('swap-drip', '--account', 'A', '--self-paid', '--broadcast');
+  ok('swap-drip', '--account', 'A', '--self-paid', '--broadcast');
+  r = cli('swap-drip', '--account', 'A', '--self-paid', '--broadcast');
+  assert.equal(r.code, 3, r.out);
+  assert.match(r.out, /DripLimitReached/);
+
+  // The sponsored swap builds, signs its permit and previews; it is not sent without --broadcast.
+  const dry = ok('swap', '--account', 'A', '--amount', '10');
+  assert.match(dry, /payer\s+0x78e4F60a08118F57b63f063bAC296cC38a4adA66 \(targeted\)/);
+  assert.match(dry, /Dry run/);
+});

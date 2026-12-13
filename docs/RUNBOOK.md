@@ -33,9 +33,9 @@ Open `.env` and set `PRIVATE_KEY_A`, `PRIVATE_KEY_B`, `PRIVATE_KEY_C`. Set `PHAR
 ## 3. Check the build
 
 ```bash
-forge build && forge test     # expect: 64 tests passed
-npm run selfcheck             # expect: 20 offline checks passed
-npm run test:cli              # expect: 2 tests passed (needs anvil, which ships with Foundry)
+forge build && forge test     # expect: 109 tests passed
+npm run selfcheck             # expect: 26 offline checks passed
+npm run test:cli              # expect: 3 tests passed (needs anvil, which ships with Foundry)
 ```
 
 ## 4. Read-only checks against the official sponsor
@@ -126,7 +126,7 @@ node cli/hollow.mjs verify --sponsor hollow
 node cli/hollow.mjs verify --sponsor hollow --broadcast
 ```
 
-Staking needs a little PHRS in A and B (0.01 each, plus gas for the stake transaction). If their diagnostic balance is too small, top them up from the faucet.
+Staking needs a little PROS in A and B (0.01 each, plus gas for the stake transaction). If their diagnostic balance is too small, top them up from the faucet.
 
 Commit `deployments/hollow-688689.json` and the new files in `evidence/`. Verify the contract source on the explorer.
 
@@ -144,7 +144,123 @@ Fill in the submission form with the repository link and choose **Track 2**. A s
 
 Include the four transaction hashes from `evidence/challenge-onchain.md`, and the Hollow ones if step 8 was done.
 
+## 10. ForestSwap, the gasless swap demo (Track 3)
+
+Work on the `forestswap` branch. `main` stays a complete Track 2 entry. Read the README's ForestSwap section first for what the demo is and what has and has not been run.
+
+Dates that matter, all UTC+8 (subtract 8 hours for UK time):
+
+- **Wed 16 Dec 2026, 23:59**: last day to email the allowlist request. Requests are added in batches about every 12 hours, and the last batch is Thu 17 Dec. Aim to send it by Tue 15 Dec.
+- **Sat 19 Dec 2026, 23:59**: submissions close.
+
+### 10.1 Keys and funds
+
+```bash
+node cli/hollow.mjs keygen --slot DEPLOYER
+node cli/hollow.mjs keygen --slot DEMO
+```
+
+Each creates a fresh testnet key in `.env` and prints only its address. Do not reuse the A / B / C challenge wallets for any of this.
+
+Fund the **DEPLOYER** address from the Pharos faucet (https://testnet.pharosnetwork.xyz). It pays for three deployment transactions, the seed, and one 1-wei activation, and it supplies the pool's 0.02 PROS of liquidity. About 0.05 PROS is plenty at current prices; `swap-deploy` and `swap-seed` without `--broadcast` print the exact amounts they need. Do **not** fund the DEMO wallet: the point of the demo is that it holds no gas.
+
+### 10.2 Check the build
+
+```bash
+forge build && forge test     # expect: 109 tests passed
+npm run selfcheck             # expect: 26 offline checks passed
+npm run test:cli              # expect: 3 tests passed
+```
+
+### 10.3 Deploy and seed
+
+```bash
+node cli/hollow.mjs swap-deploy               # dry run: sizes the gas, checks the balance
+node cli/hollow.mjs swap-deploy --broadcast   # TestUSDC, ForestSwap, TestUSDC.setMinter(ForestSwap)
+node cli/hollow.mjs swap-seed --broadcast     # 2000 tUSDC and 0.02 PROS
+node cli/hollow.mjs swap-status
+```
+
+The addresses are written to `deployments/forestswap-688689.json`. Commit that file.
+
+Optional but worth doing before asking anyone to sponsor it: one self-paid swap from the deployer, to see the contracts work on the real chain.
+
+```bash
+node cli/hollow.mjs swap-drip --account DEPLOYER --self-paid --broadcast
+node cli/hollow.mjs swap --account DEPLOYER --amount 10 --self-paid --broadcast
+```
+
+### 10.4 Verify the source on the explorer
+
+Unverified contracts are not reviewed for the allowlist. Both contracts were compiled with solc 0.8.24, optimizer on with 200 runs, EVM version paris, and have no library dependencies.
+
+The explorer is run by SocialScan. This step has **not been done yet**, so treat the command as a starting point:
+
+```bash
+forge verify-contract <TestUSDC address> contracts/swap/TestUSDC.sol:TestUSDC \
+  --chain-id 688689 --verifier custom \
+  --verifier-url https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract \
+  --verifier-api-key unused
+
+forge verify-contract <ForestSwap address> contracts/swap/ForestSwap.sol:ForestSwap \
+  --chain-id 688689 --verifier custom \
+  --verifier-url https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract \
+  --verifier-api-key unused \
+  --constructor-args $(cast abi-encode "constructor(address)" <TestUSDC address>)
+```
+
+If that is refused, use the form at https://atlantic.pharosscan.xyz/verify-contract with a single flattened file per contract (`forge flatten contracts/swap/ForestSwap.sol`) and the compiler settings above. Either way, open both addresses on the explorer afterwards and confirm the source is shown.
+
+### 10.5 Ask for the allowlist
+
+Push the branch so the source is public, then send the email in [`docs/ALLOWLIST_REQUEST.md`](ALLOWLIST_REQUEST.md) with the two addresses filled in. Only `ForestSwap` needs allowlisting, because it is the only contract a user calls.
+
+`node cli/hollow.mjs swap-status` shows whether the allowlist has been granted.
+
+### 10.6 Settle the activation question
+
+Not yet confirmed on Atlantic: whether receiving 1 wei is enough for a new wallet to send a `0x53` transaction (see the README). ReferenceApp is already allowlisted on TargetedSponsor, so this can be tested before the pool is, without touching the A / B / C quotas:
+
+```bash
+node cli/hollow.mjs send --account DEMO --sponsor targeted --broadcast    # before activation: expect a refusal before inclusion
+node cli/hollow.mjs swap-activate --to DEMO --broadcast                   # 1 wei from the deployer
+node cli/hollow.mjs send --account DEMO --sponsor targeted --broadcast    # expect SPONSORED_SUCCESS, sender paid 0
+```
+
+Record both results in the README. If 1 wei is not enough, the fallback is a faucet claim to the demo wallet, and the docs and page must then say the wallet holds faucet funds it does not spend.
+
+### 10.7 The sponsored run
+
+Once `swap-status` shows the pool is allowlisted:
+
+```bash
+node cli/hollow.mjs swap-drip --account DEMO                 # dry run: preview and gas check
+node cli/hollow.mjs swap-drip --account DEMO --broadcast
+node cli/hollow.mjs swap --account DEMO --amount 10
+node cli/hollow.mjs swap --account DEMO --amount 10 --broadcast
+node cli/hollow.mjs inspect <txHash>
+```
+
+Each prints who paid, from the receipt. The steps are appended to `evidence/forestswap-688689.jsonl`. Two boundaries that belong to this app and need no transaction, because the preview stops them:
+
+```bash
+node cli/hollow.mjs swap --account DEMO --amount 10 --min-out 1 --broadcast   # SlippageExceeded: not sent, exit 3
+node cli/hollow.mjs swap-drip --account DEMO --broadcast                      # after three drips: DripLimitReached, not sent
+```
+
+Then serve the page and run the same flow in live mode:
+
+```bash
+python3 -m http.server 8765      # from the repository root
+# open http://localhost:8765/web/swap.html and choose "Live testnet"
+```
+
+### 10.8 Which track to submit
+
+The submission form takes one track per submission. `main` is a complete Track 2 entry with its proof already recorded. Whether to submit the swap under Track 3 instead, or as well, depends on it working on the testnet in time and on whether the organisers accept two submissions from one team. Ask in the Pharos Telegram group before relying on the second. The B control and the boundary proof in `SUBMISSION_PROOF.md` are against the official ChallengeSponsor and stand for either track; add the sponsored swap's transaction hashes for Track 3.
+
 ## What has and has not been tested
 
 - Tested: the contracts (Foundry), the `0x53` encoding (against the proposal's signed vector), the gas check and pool rules (offline checks), and the CLI end to end on a local chain, including `monitor` and the gas check.
 - Not tested before your first run: broadcasting a `0x53` transaction to Atlantic, Atlantic's handling of the `payer` fields in `eth_estimateGas`, and `monitor` against the real SponsorRegistry. The water level it prints is an estimate (see the README). Step 4 exercises the read paths against the real chain without sending anything, so run it first.
+- ForestSwap: tested locally only (Foundry, and the CLI on a local chain with self-paid gas). Nothing of it has been deployed or sent on Atlantic. Section 10 lists what remains, in order.
