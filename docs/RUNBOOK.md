@@ -219,7 +219,7 @@ Push the branch so the source is public, then send the email in [`docs/ALLOWLIST
 
 ### 10.6 Settle the activation question
 
-Not yet confirmed on Atlantic: whether receiving 1 wei is enough for a new wallet to send a `0x53` transaction (see the README). ReferenceApp is already allowlisted on TargetedSponsor, so this can be tested before the pool is, without touching the A / B / C quotas:
+Done on 13 Dec 2026, and the answer is yes: 1 wei is enough (results in the README's Activation section). ReferenceApp is already allowlisted on TargetedSponsor, so this was tested before the pool was, without touching the A / B / C quotas. The three commands, for a new demo wallet:
 
 ```bash
 node cli/hollow.mjs send --account DEMO --sponsor targeted --broadcast    # before activation: expect a refusal before inclusion
@@ -227,7 +227,7 @@ node cli/hollow.mjs swap-activate --to DEMO --broadcast                   # 1 we
 node cli/hollow.mjs send --account DEMO --sponsor targeted --broadcast    # expect SPONSORED_SUCCESS, sender paid 0
 ```
 
-Record both results in the README. If 1 wei is not enough, the fallback is a faucet claim to the demo wallet, and the docs and page must then say the wallet holds faucet funds it does not spend.
+The public RPC allows 500 requests per 5 minutes. If a command answers `HTTP 429`, wait a minute and run it again; nothing was sent.
 
 ### 10.7 The sponsored run
 

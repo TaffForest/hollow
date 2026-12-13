@@ -6,7 +6,9 @@
 
 1. Both contracts are deployed on Atlantic and their addresses are in `deployments/forestswap-688689.json`. Done, 13 Dec 2026.
 2. Both sources are verified on https://atlantic.pharosscan.xyz. Done, 13 Dec 2026. Unverified contracts are not reviewed.
-3. The `forestswap` branch is pushed, so the repository link shows the source. **Check this before sending.**
+3. The `forestswap` branch is pushed, so the repository link shows the source. Done, 13 Dec 2026.
+
+**Status: the request was emailed to code@pharos.xyz on 13 Dec 2026.** Awaiting review. A plain-text copy of what was sent is in [`allowlist-email.txt`](allowlist-email.txt).
 
 Deadline: Wed 16 Dec 2026, 23:59 UTC+8 (15:59 in the UK). Requests are added in batches about every 12 hours, and the last batch is Thu 17 Dec.
 

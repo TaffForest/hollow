@@ -300,12 +300,12 @@ A second, separate piece on the `forestswap` branch: a small swap demo for the c
 | --- | --- |
 | Contracts | 45 Foundry tests pass, including 3 fuzz tests: pricing, slippage and deadline reverts, permit replay, drip limits, reentrancy, and the constant-product invariant. Local only. |
 | CLI commands | Run end to end on a local anvil chain with self-paid gas: deploy, seed, activate, drip, swap, and every refusal. |
-| TargetedSponsor adapter | Read-only against live Atlantic on 13 Dec 2026: `preview --sponsor targeted` returned `Approved`, `willPay` true, for the already-allowlisted ReferenceApp. Nothing was sent. |
+| TargetedSponsor adapter | Run on Atlantic on 13 Dec 2026 against the already-allowlisted ReferenceApp: previewed `Approved`, then one sponsored transaction, [`0x6602...49d2`](https://atlantic.pharosscan.xyz/tx/0x66020e8d8a4d161bb74b9b686a499a6caf31b1d6eb57dffe3b1debd720c549d2), classified `SPONSORED_SUCCESS` from the sponsor's approval log, with the sender paying 0. |
 | Deployed on Atlantic | **Yes**, on 13 Dec 2026: ForestSwap [`0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19`](https://atlantic.pharosscan.xyz/address/0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19), TestUSDC [`0xc56cf95d69f949D40087c59b354cc697e6c614f0`](https://atlantic.pharosscan.xyz/address/0xc56cf95d69f949D40087c59b354cc697e6c614f0), seeded with 2000 tUSDC and 0.02 PROS. Four self-paid transactions, listed in `deployments/forestswap-688689.json` and `evidence/forestswap-688689.jsonl`. Both sources are verified on the explorer (exact match). **Not allowlisted yet.** |
 | A sponsored swap on Atlantic | **Not run yet.** It needs the deployment and the allowlist. The `0x53` signing and submission path it uses is the one proven in [On-chain proof](#on-chain-proof). |
 | Page, simulation mode | Checked in a browser: the full flow, both themes, phone width. |
 | Page, live mode | **Not run yet.** It needs the deployment. |
-| Activating a new wallet with 1 wei | **Not confirmed on Atlantic yet.** See [Activation](#activation-the-one-thing-sponsorship-cannot-do). |
+| Activating a new wallet with 1 wei | **Confirmed on Atlantic, 13 Dec 2026.** A never-funded wallet was refused before inclusion; after receiving 1 wei it sent a type `0x53` transaction that TargetedSponsor paid for. See [Activation](#activation-the-one-thing-sponsorship-cannot-do). |
 
 ### How it works
 
@@ -333,10 +333,17 @@ On Atlantic a sender account must already exist on-chain before the node accepts
 
 The demo's answer is `swap-activate`: the deployer sends the new wallet **1 wei**. That is enough for the account to exist and far too little to pay for anything (a plain transfer costs about 21,000,000,000,000 wei at 1 gwei). The page and the CLI therefore say "1 wei", not "zero", and they report the wallet's gas token balance in wei so the difference is visible. A visitor with nobody to activate them can use the faucet instead.
 
-Two things here are not yet confirmed and will be checked on the testnet before this is relied on:
+This was tested on Atlantic on 13 Dec 2026 with a fresh wallet, `0x8250b56A929775F6ad5d94AbA8126C68eE0E824e`, calling the already-allowlisted ReferenceApp through TargetedSponsor:
 
-- The starter kit's README says receiving funds is enough, even at nonce 0. Its `AGENT.md` describes an activated sender as one with a nonce above zero. Only a real transaction settles it.
-- `eth_call` and `eth_estimateGas` do **not** enforce activation: a never-seen address previews as approved. The tools here check the balance and nonce themselves and report `NEEDS_ONE_TIME_ACTIVATION`.
+| Step | Result |
+| --- | --- |
+| Sponsored call from the wallet before it had received anything | Refused before inclusion: `errcode: 80004, errmsg: INVALID_ACCOUNT_ADDRESS`. No nonce used, nothing charged. |
+| The deployer sends it 1 wei | [`0xa9a5...0af2`](https://atlantic.pharosscan.xyz/tx/0xa9a5c658c1fd3adb6a99d4f9f79dcfbb66180e3028c3186d3cb491de823a0af2), 21,000 gas, paid by the deployer. |
+| The same sponsored call, from the wallet now holding 1 wei at nonce 0 | [`0x6602...49d2`](https://atlantic.pharosscan.xyz/tx/0x66020e8d8a4d161bb74b9b686a499a6caf31b1d6eb57dffe3b1debd720c549d2): type `0x53`, status 1, `SPONSORED_SUCCESS`. Fee 0.000036575 PROS paid by the sponsor. The wallet paid 0 and still holds its 1 wei. |
+
+So receiving funds once is enough, even at nonce 0, as the starter kit's README says (its `AGENT.md` describes an activated sender as one with a nonce above zero, which is not required).
+
+One trap for tools: `eth_call` and `eth_estimateGas` do **not** enforce activation. The never-funded wallet previewed as `Approved` and estimated normally, and was then refused on submission. The tools here check the balance and nonce themselves and report `NEEDS_ONE_TIME_ACTIVATION`.
 
 ### Commands
 
