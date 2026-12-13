@@ -15,7 +15,7 @@ It also ships a complete worked example of a sponsor policy, `HollowSponsor`, in
 
 Built by [Forest Staking](https://foreststaking.com), a Pharos validator, for the *Build Gasless on Pharos* developer challenge, **Track 2** (preflight guard and pool watermark tooling).
 
-This branch also carries [ForestSwap](#forestswap-a-gasless-swap-demo), a gasless swap demo built on the same tooling. It is not deployed yet.
+This branch also carries [ForestSwap](#forestswap-a-gasless-swap-demo), a gasless swap demo built on the same tooling. Its contracts are deployed on Atlantic; no sponsored swap has been run yet.
 
 ## Why this exists
 
@@ -301,7 +301,7 @@ A second, separate piece on the `forestswap` branch: a small swap demo for the c
 | Contracts | 45 Foundry tests pass, including 3 fuzz tests: pricing, slippage and deadline reverts, permit replay, drip limits, reentrancy, and the constant-product invariant. Local only. |
 | CLI commands | Run end to end on a local anvil chain with self-paid gas: deploy, seed, activate, drip, swap, and every refusal. |
 | TargetedSponsor adapter | Read-only against live Atlantic on 13 Dec 2026: `preview --sponsor targeted` returned `Approved`, `willPay` true, for the already-allowlisted ReferenceApp. Nothing was sent. |
-| Deployed on Atlantic | **No.** Not deployed, not source-verified, not allowlisted. |
+| Deployed on Atlantic | **Yes**, on 13 Dec 2026: ForestSwap [`0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19`](https://atlantic.pharosscan.xyz/address/0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19), TestUSDC [`0xc56cf95d69f949D40087c59b354cc697e6c614f0`](https://atlantic.pharosscan.xyz/address/0xc56cf95d69f949D40087c59b354cc697e6c614f0), seeded with 2000 tUSDC and 0.02 PROS. Four self-paid transactions, listed in `deployments/forestswap-688689.json` and `evidence/forestswap-688689.jsonl`. Both sources are verified on the explorer (exact match). **Not allowlisted yet.** |
 | A sponsored swap on Atlantic | **Not run yet.** It needs the deployment and the allowlist. The `0x53` signing and submission path it uses is the one proven in [On-chain proof](#on-chain-proof). |
 | Page, simulation mode | Checked in a browser: the full flow, both themes, phone width. |
 | Page, live mode | **Not run yet.** It needs the deployment. |

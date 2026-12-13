@@ -4,10 +4,9 @@
 
 ## Before sending
 
-1. Both contracts are deployed on Atlantic and their addresses are in `deployments/forestswap-688689.json`.
-2. Both sources are verified on https://atlantic.pharosscan.xyz. Unverified contracts are not reviewed.
-3. The `forestswap` branch is pushed, so the repository link shows the source.
-4. Replace the three placeholders in angle brackets below.
+1. Both contracts are deployed on Atlantic and their addresses are in `deployments/forestswap-688689.json`. Done, 13 Dec 2026.
+2. Both sources are verified on https://atlantic.pharosscan.xyz. Done, 13 Dec 2026. Unverified contracts are not reviewed.
+3. The `forestswap` branch is pushed, so the repository link shows the source. **Check this before sending.**
 
 Deadline: Wed 16 Dec 2026, 23:59 UTC+8 (15:59 in the UK). Requests are added in batches about every 12 hours, and the last batch is Thu 17 Dec.
 
@@ -22,11 +21,11 @@ Deadline: Wed 16 Dec 2026, 23:59 UTC+8 (15:59 in the UK). Requests are added in 
 > Please add our contract to TargetedSponsor's allowlist.
 >
 > Team: Forest Staking
-> Contract to allowlist: ForestSwap, `<ForestSwap address>` (source verified)
-> https://atlantic.pharosscan.xyz/address/<ForestSwap address>
+> Contract to allowlist: ForestSwap, `0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19` (source verified)
+> https://atlantic.pharosscan.xyz/address/0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19
 > Public source: https://github.com/TaffForest/hollow/tree/forestswap (contracts in `contracts/swap/`, tests in `test/ForestSwap.t.sol`)
 >
-> What it does: ForestSwap is a small gasless swap demo for the challenge. It is a constant-product pool between a test token, tUSDC (`<TestUSDC address>`, source verified, 6 decimals, EIP-2612 permit), and PROS. A wallet with no gas calls `drip()` to receive 100 tUSDC, then `swapUsdcForNative(...)` to sell tUSDC for PROS. The swap carries a permit signature, so there is no separate approve transaction, and ForestSwap is the only contract a user calls. Only ForestSwap needs allowlisting.
+> What it does: ForestSwap is a small gasless swap demo for the challenge. It is a constant-product pool between a test token, tUSDC (`0xc56cf95d69f949D40087c59b354cc697e6c614f0`, source verified, 6 decimals, EIP-2612 permit), and PROS. A wallet with no gas calls `drip()` to receive 100 tUSDC, then `swapUsdcForNative(...)` to sell tUSDC for PROS. The swap carries a permit signature, so there is no separate approve transaction, and ForestSwap is the only contract a user calls. Only ForestSwap needs allowlisting.
 >
 > Limits in the contract, since TargetedSponsor sponsors every sender:
 > - `drip()`: 100 tUSDC per call, three calls per address, ever.

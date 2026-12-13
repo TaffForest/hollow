@@ -194,18 +194,18 @@ node cli/hollow.mjs swap --account DEPLOYER --amount 10 --self-paid --broadcast
 
 Unverified contracts are not reviewed for the allowlist. Both contracts were compiled with solc 0.8.24, optimizer on with 200 runs, EVM version paris, and have no library dependencies.
 
-The explorer is run by SocialScan. This step has **not been done yet**, so treat the command as a starting point:
+The explorer is run by SocialScan. These commands worked on 13 Dec 2026 for both contracts ("Pass - Verified", shown on the explorer as an exact match):
 
 ```bash
 forge verify-contract <TestUSDC address> contracts/swap/TestUSDC.sol:TestUSDC \
   --chain-id 688689 --verifier custom \
   --verifier-url https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract \
-  --verifier-api-key unused
+  --verifier-api-key unused --compiler-version 0.8.24 --num-of-optimizations 200 --evm-version paris --watch
 
 forge verify-contract <ForestSwap address> contracts/swap/ForestSwap.sol:ForestSwap \
   --chain-id 688689 --verifier custom \
   --verifier-url https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract \
-  --verifier-api-key unused \
+  --verifier-api-key unused --compiler-version 0.8.24 --num-of-optimizations 200 --evm-version paris --watch \
   --constructor-args $(cast abi-encode "constructor(address)" <TestUSDC address>)
 ```
 
