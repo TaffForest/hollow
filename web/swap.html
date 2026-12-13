@@ -145,35 +145,80 @@ textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--m
 @media (prefers-reduced-motion: no-preference) { .btn, .choice, .tab { transition: border-color .15s, background-color .15s; } }
 </style>
 <style>
-/* ForestSwap additions. Ground colour is Forest Ink; accent is Signal Lime; text is Birch. */
-:root { --bg: #0B0F08; --paper: #10150d; --footer-bg: #070a05; }
-:root[data-forest="light"] { --bg: #F2F6EE; --paper: #fbfdf9; }
-.testnet { width: 100%; border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); color: var(--amber); background: var(--surface-2); padding: 10px 14px; font-size: 14px; font-weight: 500; line-height: 1.5; text-align: left; }
-.hero { align-items: stretch; }
-.hero-text { align-items: flex-start; text-align: left; }
-.hero-text .chips { justify-content: flex-start; }
-.tiles, .notice { max-width: none; }
-.swap-arrow { align-self: center; color: var(--text-faint); font-size: 18px; line-height: 1; }
+/* ForestSwap. Ground is Forest Ink, accent is Signal Lime, text is Birch, type is Sora.
+   The one loud thing on the page is the scene at the top: a forest under a ringed planet, drawn in the browser.
+   Everything below it stays quiet. */
+:root { --bg: #0B0F08; --paper: #0B0F08; --footer-bg: #070a05; --card-top: #151c11; --card-bottom: #10150d; --surface: #182014;
+  --line: #f2f6ee1c; --line-strong: #f2f6ee38; --text-muted: #9aa691; --text-faint: #6c7765; --glass: #0b0f08b8; --r: 16px; --r-s: 11px; }
+:root[data-forest="light"] { --bg: #F2F6EE; --paper: #F2F6EE; --card-top: #ffffff; --card-bottom: #fbfdf9; --surface: #ffffff;
+  --line: #0b0f081f; --line-strong: #0b0f083d; --text-muted: #56614f; --text-faint: #879080; --glass: #f7faf4d9; }
+
+/* the scene */
+.scene { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-height: clamp(600px, 86vh, 800px); background: var(--bg); }
+#art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+.scene .site-head { background: transparent; }
+.slash { border-left: 1px solid var(--line-strong); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; color: var(--text); }
+.tab { border-radius: 999px; padding: 5px 13px; font-size: 12.5px; border-color: var(--line-strong); background: var(--glass); color: var(--text-soft); }
+.tab[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.icon-btn { border-radius: 999px; width: 30px; height: 30px; background: var(--glass); }
+.scene .hero { flex: 1 1 auto; width: 100%; align-items: flex-start; justify-content: center; text-align: left; gap: 22px; padding-top: 28px; padding-bottom: clamp(170px, 27vh, 250px); }
+.hero-text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; text-align: left; }
+.scene h1 { font-weight: 600; font-size: clamp(42px, 7.4vw, 92px); line-height: 0.96; letter-spacing: -0.045em; max-width: 9.5ch; text-wrap: balance; text-shadow: 0 2px 40px var(--bg); }
+.sub { font-size: clamp(19px, 2.3vw, 27px); font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; color: var(--green-bright); text-shadow: 0 1px 24px var(--bg); }
+.scene .lede { max-width: 46ch; font-size: 16px; line-height: 1.6; color: var(--text-soft); text-shadow: 0 1px 18px var(--bg), 0 0 4px var(--bg); }
+.testnet { max-width: 560px; border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); border-radius: var(--r-s); color: var(--amber); background: var(--glass);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); padding: 10px 14px; font-size: 14px; font-weight: 500; line-height: 1.5; text-align: left; }
+
+/* ground under the scene */
+.ink { background-color: var(--bg); background-image: radial-gradient(70% 520px at 18% 0, #A2CC3E12, transparent 70%), radial-gradient(50% 620px at 92% 30%, #6B9C4012, transparent 70%); border-top: 0; padding-block: 0 64px; }
+.tiles { max-width: none; position: relative; margin-top: -72px; gap: 12px; }
+.tile { align-items: flex-start; border-radius: var(--r); border-color: var(--line-strong); background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); padding: 16px 18px; }
+.tile .v { font-size: 30px; line-height: 1.2; letter-spacing: -0.03em; }
+.label { font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+.chip { border-radius: 999px; padding: 3px 10px; font-size: 12px; letter-spacing: 0; text-transform: none; background: var(--glass); }
+.notice { max-width: none; border-radius: var(--r-s); }
+.hint { border-radius: var(--r-s); border-left-width: 3px; align-items: center; }
+.hint .k { letter-spacing: 0; font-size: 12.5px; }
+
+/* cards */
+.card { border-radius: var(--r); padding: 24px; box-shadow: 0 24px 60px -40px #000; }
+.card::before { display: none; }
+.card.swap-card { border-color: color-mix(in srgb, var(--green-bright) 50%, transparent); box-shadow: 0 0 0 1px #A2CC3E14, 0 40px 90px -50px #A2CC3E66; }
+.step-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--green-bright) 55%, transparent); letter-spacing: 0; font-size: 12px; }
+.kv > div, .field, .result, .facts, textarea { border-radius: var(--r-s); }
+.btn { border-radius: var(--r-s); padding: 12px 18px; }
+.btn.primary:not(:disabled):hover { filter: brightness(1.07); }
+.swap-arrow { align-self: center; display: grid; place-items: center; width: 34px; height: 34px; margin-block: -8px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--green-bright); font-size: 16px; line-height: 1; position: relative; z-index: 1; }
 .field.readonly { background: var(--surface-2); }
 .field .out { flex: 1 1 auto; min-width: 0; font: 500 26px/1.3 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.facts { display: flex; flex-direction: column; border: 1px solid var(--line); }
-.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-direction: column; border: 1px solid var(--line); overflow: hidden; }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 9px 13px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .facts > div + div { border-top: 1px solid var(--line); }
 .facts b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; text-align: right; }
 .paid { font-size: 15px; font-weight: 600; line-height: 1.45; }
 .steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
-.copy { font-size: 11.5px; padding: 3px 9px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.copy { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+@media (max-width: 560px) {
+  .scene { min-height: 640px; }
+  .scene .hero { padding-bottom: 150px; }
+  .slash { display: inline; border-left: 0; padding-left: 0; }
+  .tiles { margin-top: -56px; }
+  .tile .v { font-size: 22px; }
+  .card { padding: 18px; }
+}
 </style>
 </head>
 <body>
 
+<div class="scene">
+<canvas id="art" aria-hidden="true"></canvas>
 <header class="site-head">
   <div class="inner">
     <div class="brand">
       <img class="on-black" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjRjJGNkVFIiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiNBMkNDM0UiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
       <img class="on-white" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjMEIwRjA4IiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiM1ODhCM0MiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
     </div>
-    <span class="slash">// ForestSwap · gasless swap demo</span>
+    <span class="slash">ForestSwap</span>
     <div class="tabs" role="group" aria-label="Mode">
       <button class="tab" id="mode-sim" type="button" aria-pressed="true">Simulation</button>
       <button class="tab" id="mode-live" type="button" aria-pressed="false">Live testnet</button>
@@ -184,27 +229,27 @@ textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--m
   </div>
 </header>
 
+  <section class="hero inner">
+    <div class="hero-text">
+      <span class="chip amber dot" id="state-chip">Simulation</span>
+      <h1>Swap without holding gas.</h1>
+      <p class="sub">A sponsor pays the fee.</p>
+      <p class="lede">ForestSwap is a demo by Forest Staking for the Pharos Atlantic testnet. A wallet that holds test USDC and no gas token swaps into PROS, the native token. The network fee is paid by a sponsor, using Pharos sponsored transactions (type 0x53).</p>
+    </div>
+    <div class="testnet" role="note"><strong>Testnet demo.</strong> Test tokens have no value. tUSDC is not USDC. The contracts are not audited. Do not send real funds to anything on this page.</div>
+  </section>
+</div>
+
 <main class="ink">
   <div class="inner">
-    <section class="hero">
-      <div class="hero-text">
-        <div class="chips">
-          <span class="chip">// ForestSwap</span>
-          <span class="chip amber dot" id="state-chip">Simulation</span>
-        </div>
-        <h1>Swap without holding gas. <span class="dim">A sponsor pays the fee.</span></h1>
-        <p class="lede">ForestSwap is a demo by Forest Staking for the Pharos Atlantic testnet. A wallet that holds test USDC and no gas token swaps into PROS, the native token. The network fee is paid by a sponsor, using Pharos sponsored transactions (type 0x53).</p>
-      </div>
-      <div class="testnet" role="note"><strong>Testnet demo.</strong> Test tokens have no value. tUSDC is not USDC. The contracts are not audited. Do not send real funds to anything on this page.</div>
-      <div class="tiles" aria-live="polite">
-        <div class="tile"><span class="label">Sponsored transactions</span><span class="v" id="t-count">0</span><span class="u">sent from this page</span></div>
-        <div class="tile green"><span class="label">Gas the sponsor paid</span><span class="v" id="t-sponsor">0</span><span class="u">PROS</span></div>
-        <div class="tile"><span class="label">Gas you paid</span><span class="v" id="t-you">0</span><span class="u">PROS</span></div>
-      </div>
-      <div class="notice" id="banner"></div>
-    </section>
+    <div class="tiles" aria-live="polite">
+      <div class="tile"><span class="label">Sponsored transactions</span><span class="v" id="t-count">0</span><span class="u">sent from this page</span></div>
+      <div class="tile green"><span class="label">Gas the sponsor paid</span><span class="v" id="t-sponsor">0</span><span class="u">PROS</span></div>
+      <div class="tile"><span class="label">Gas you paid</span><span class="v" id="t-you">0</span><span class="u">PROS</span></div>
+    </div>
+    <div class="notice" id="banner"></div>
 
-    <div class="hint" aria-live="polite"><span class="k">NEXT</span><span id="hint">Create a test wallet.</span></div>
+    <div class="hint" aria-live="polite"><span class="k">Next</span><span id="hint">Create a test wallet.</span></div>
 
     <div class="cols">
       <div class="col">
@@ -249,7 +294,7 @@ textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--m
       </div>
 
       <div class="col">
-        <section class="card">
+        <section class="card swap-card">
           <div class="card-head"><h2>Swap <span class="dim">test USDC for PROS.</span></h2><span class="step-n">03</span></div>
           <div class="field">
             <label for="i-amount">You sell</label>
@@ -299,6 +344,7 @@ function setTheme(mode) {
   if (mode === 'light') document.documentElement.dataset.forest = 'light'; else delete document.documentElement.dataset.forest;
   $('b-theme').setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
   try { localStorage.setItem('forestswap-demo-theme', mode); } catch (_) { /* not remembered */ }
+  if (window.forestArt) window.forestArt.redraw();
 }
 try { if (localStorage.getItem('forestswap-demo-theme') === 'light') setTheme('light'); } catch (_) { /* default dark */ }
 $('b-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.forest === 'light' ? 'dark' : 'light'));
@@ -548,6 +594,7 @@ function log(text) {
   for (const [a, b] of logLines.slice(0, 40)) { const li = document.createElement('li'); const s1 = document.createElement('span'); const s2 = document.createElement('span'); s1.textContent = a; s2.textContent = b; li.append(s1, s2); $('log').append(li); }
 }
 function tally(r) {
+  if (r.verdict === 'SPONSORED_SUCCESS' && window.forestArt) window.forestArt.pulse();
   if (r.verdict === 'SPONSORED_SUCCESS' || r.verdict === 'SPONSORED_APP_REVERT') { totals.count++; totals.sponsor += r.feeWei; }
   if (r.senderPaidWei && r.senderPaidWei > 0n) totals.you += r.senderPaidWei;
 }
@@ -707,6 +754,175 @@ $('mode-sim').addEventListener('click', () => setMode('sim'));
 $('mode-live').addEventListener('click', () => setMode('live'));
 if (!window.ethers) $('mode-live').disabled = true;
 setMode('sim');
+})();
+</script>
+<script>
+// The scene: a forest under a ringed planet, drawn on a canvas. Decoration only; it reads nothing and sends nothing.
+// It is seeded, so it is the same forest on every visit. The aurora flares when a sponsored transaction succeeds.
+(() => {
+'use strict';
+const cv = document.getElementById('art');
+if (!cv || !cv.getContext) return;
+const ctx = cv.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const isLight = () => document.documentElement.dataset.forest === 'light';
+let W = 0, H = 0, dpr = 1, sky = null, woods = null, strip = null, glow = null, flies = [], boost = 0, raf = 0, onScreen = true, lastT = 0;
+
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function layer() { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * dpr)); c.height = Math.max(1, Math.round(H * dpr)); const g = c.getContext('2d'); g.scale(dpr, dpr); return [c, g]; }
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+
+function paintSky(light) {
+  const [c, g] = layer(); const r = rng(7);
+  const wide = W > 760;
+  const sg = g.createLinearGradient(0, 0, 0, H);
+  if (light) { sg.addColorStop(0, '#F2F6EE'); sg.addColorStop(0.55, '#e7f0d9'); sg.addColorStop(1, '#cfe3b1'); }
+  else { sg.addColorStop(0, '#04070a'); sg.addColorStop(0.42, '#07120e'); sg.addColorStop(0.78, '#0e2a1b'); sg.addColorStop(1, '#17402a'); }
+  g.fillStyle = sg; g.fillRect(0, 0, W, H);
+
+  if (!light) {
+    const n = Math.round(W * H / 1500);
+    for (let i = 0; i < n; i++) {
+      const a = Math.pow(r(), 2.2) * 0.9 + 0.08, tint = r();
+      g.fillStyle = tint > 0.9 ? `rgba(190,235,130,${a})` : tint > 0.8 ? `rgba(170,215,255,${a})` : `rgba(242,246,238,${a})`;
+      g.beginPath(); g.arc(r() * W, Math.pow(r(), 1.25) * H * 0.82, 0.35 + r() * r() * 1.25, 0, 6.3); g.fill();
+    }
+    // a band of fainter stars crossing the sky
+    for (let i = 0; i < n * 0.9; i++) {
+      const u = r(), spread = (r() + r() + r() - 1.5) * H * 0.13;
+      g.fillStyle = `rgba(214,236,200,${0.05 + r() * 0.22})`;
+      g.beginPath(); g.arc(u * W * 1.1 - W * 0.05, H * 0.62 - u * H * 0.62 + spread, 0.3 + r() * 0.6, 0, 6.3); g.fill();
+    }
+  }
+
+  // the planet and its ring
+  const R = wide ? Math.min(W * 0.165, H * 0.3) : W * 0.27;
+  const cx = wide ? W * 0.765 : W * 0.86, cy = wide ? H * 0.37 : H * 0.2, tilt = -0.36;
+  const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 3);
+  halo.addColorStop(0, light ? 'rgba(255,255,255,0.75)' : 'rgba(162,204,62,0.22)'); halo.addColorStop(1, 'rgba(162,204,62,0)');
+  g.fillStyle = halo; g.fillRect(0, 0, W, H);
+  const rings = []; for (let i = 0; i < 26; i++) rings.push({ k: 1.42 + i * 0.03 + r() * 0.012, a: (0.1 + r() * 0.5) * (i > 10 && i < 14 ? 0.15 : 1), w: 0.6 + r() * 1.5 });
+  const ring = (from, to) => { g.save(); g.translate(cx, cy); g.rotate(tilt); g.lineCap = 'butt';
+    for (const q of rings) { g.strokeStyle = light ? `rgba(88,139,60,${q.a * 0.55})` : `rgba(206,232,150,${q.a * 0.8})`; g.lineWidth = q.w * (R / 130);
+      g.beginPath(); g.ellipse(0, 0, R * q.k, R * q.k * 0.24, 0, from, to); g.stroke(); }
+    g.restore(); };
+  ring(Math.PI, Math.PI * 2);
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.clip();
+  const body = g.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.05, cx - R * 0.2, cy - R * 0.2, R * 1.5);
+  if (light) { body.addColorStop(0, '#ffffff'); body.addColorStop(0.45, '#e3efd0'); body.addColorStop(1, '#a9c583'); }
+  else { body.addColorStop(0, '#f1fbd0'); body.addColorStop(0.28, '#b9dc5c'); body.addColorStop(0.6, '#5f9440'); body.addColorStop(1, '#16301c'); }
+  g.fillStyle = body; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+  g.translate(cx, cy); g.rotate(tilt);
+  for (let y = -R; y < R;) { const h = R * (0.03 + r() * 0.11); g.fillStyle = r() > 0.5 ? `rgba(11,15,8,${0.04 + r() * 0.13})` : `rgba(255,255,230,${0.03 + r() * 0.09})`; g.fillRect(-R, y, R * 2, h); y += h; }
+  g.rotate(-tilt); g.translate(-cx, -cy);
+  const shade = g.createRadialGradient(cx - R * 0.5, cy - R * 0.55, R * 0.7, cx - R * 0.3, cy - R * 0.35, R * 1.75);
+  shade.addColorStop(0, 'rgba(4,7,10,0)'); shade.addColorStop(1, light ? 'rgba(60,90,50,0.5)' : 'rgba(4,7,10,0.94)');
+  g.fillStyle = shade; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+  g.restore();
+  ring(0, Math.PI);
+  // a small moon
+  const mx = cx + R * 1.25, my = cy - R * 1.02, mr = R * 0.075;
+  const mg = g.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, 0, mx, my, mr * 1.3);
+  mg.addColorStop(0, light ? '#ffffff' : '#f2f6ee'); mg.addColorStop(1, light ? '#b9cf9a' : '#2c4a2a');
+  g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, 6.3); g.fill();
+  return c;
+}
+
+function tree(g, x, y, h, r) {
+  const w = h * (0.3 + r() * 0.1), tiers = 6 + Math.floor(r() * 3), lean = (r() - 0.5) * h * 0.04;
+  g.beginPath();
+  g.moveTo(x + lean, y - h);
+  for (let j = 0; j < tiers; j++) { const f = (j + 1) / tiers, ty = y - h + f * h * 0.92, tw = w * (0.2 + 0.8 * f) * (0.8 + r() * 0.4) / 2; g.lineTo(x + tw + lean * (1 - f), ty); g.lineTo(x + tw * 0.42, ty - h * 0.035); }
+  g.lineTo(x + h * 0.025, y - h * 0.08); g.lineTo(x + h * 0.025, y + 4); g.lineTo(x - h * 0.025, y + 4); g.lineTo(x - h * 0.025, y - h * 0.08);
+  for (let j = tiers - 1; j >= 0; j--) { const f = (j + 1) / tiers, ty = y - h + f * h * 0.92, tw = w * (0.2 + 0.8 * f) * (0.8 + r() * 0.4) / 2; g.lineTo(x - tw * 0.42, ty - h * 0.035); g.lineTo(x - tw + lean * (1 - f), ty); }
+  g.closePath(); g.fill();
+}
+
+function paintWoods(light) {
+  const [c, g] = layer(); const r = rng(42);
+  const far = light ? [178, 206, 150] : [30, 78, 50], near = light ? [20, 40, 20] : [11, 15, 8];
+  const N = 5, sc = Math.max(0.7, Math.min(1.25, H / 700));
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1), base = H * (0.69 + 0.066 * k), amp = H * (0.03 + 0.012 * k);
+    const p1 = r() * 9, p2 = r() * 9, p3 = r() * 9, f = 1 / (260 + 110 * k);
+    const ridge = (x) => base + amp * (Math.sin(x * f + p1) * 0.6 + Math.sin(x * f * 2.7 + p2) * 0.28 + Math.sin(x * f * 6.1 + p3) * 0.12);
+    g.fillStyle = mix(far, near, Math.pow(t, 0.8));
+    g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, ridge(x)); g.lineTo(W, H); g.closePath(); g.fill();
+    for (let x = -10; x < W + 20;) { const hgt = (24 + 30 * k) * sc * (0.55 + r() * 0.9); tree(g, x, ridge(x) + 2, hgt, r); x += (5 + 5 * k) * sc * (0.5 + r() * 1.3); }
+    if (k < N - 1) { const m = g.createLinearGradient(0, base - amp, 0, base + amp * 4); const mc = light ? '255,255,255' : '130,210,150';
+      m.addColorStop(0, `rgba(${mc},0)`); m.addColorStop(0.5, `rgba(${mc},${light ? 0.32 : 0.075})`); m.addColorStop(1, `rgba(${mc},0)`);
+      g.fillStyle = m; g.fillRect(0, base - amp, W, amp * 5); }
+  }
+  if (light) { const fade = g.createLinearGradient(0, H - 90, 0, H); fade.addColorStop(0, 'rgba(242,246,238,0)'); fade.addColorStop(1, 'rgba(242,246,238,1)'); g.fillStyle = fade; g.fillRect(0, H - 90, W, 90); }
+  return c;
+}
+
+function build() {
+  const box = cv.getBoundingClientRect();
+  W = Math.max(1, Math.round(box.width)); H = Math.max(1, Math.round(box.height)); dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const light = isLight();
+  sky = paintSky(light); woods = paintWoods(light);
+  strip = document.createElement('canvas'); strip.width = 1; strip.height = 256;
+  const sg = strip.getContext('2d'), grad = sg.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, 'rgba(162,204,62,0)'); grad.addColorStop(0.55, 'rgba(162,204,62,0.35)'); grad.addColorStop(0.9, 'rgba(150,240,170,0.9)'); grad.addColorStop(1, 'rgba(150,240,170,0)');
+  sg.fillStyle = grad; sg.fillRect(0, 0, 1, 256);
+  glow = document.createElement('canvas'); glow.width = glow.height = 48;
+  const gg = glow.getContext('2d'), rg = gg.createRadialGradient(24, 24, 0, 24, 24, 24);
+  rg.addColorStop(0, light ? 'rgba(255,255,255,0.95)' : 'rgba(236,255,190,1)'); rg.addColorStop(0.25, light ? 'rgba(255,255,255,0.4)' : 'rgba(162,204,62,0.55)'); rg.addColorStop(1, 'rgba(162,204,62,0)');
+  gg.fillStyle = rg; gg.fillRect(0, 0, 48, 48);
+  const r = rng(99); flies = [];
+  for (let i = 0, n = Math.min(64, Math.round(W / 20)); i < n; i++) flies.push({ x: r() * W, y: H * (0.6 + r() * 0.36), s: 5 + r() * 13, ph: r() * 6.3, sp: 0.5 + r() * 1.4 });
+  draw(lastT);
+}
+
+function draw(t) {
+  const light = isLight();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(sky, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
+  const gain = (light ? 0.3 : 1) * (1 + boost * 1.8);
+  for (let i = 0; i < 3; i++) {
+    const base = H * (0.5 + 0.075 * i);
+    for (let x = 0; x < W; x += 5) {
+      const y = base + Math.sin(x * 0.0042 * (1 + i * 0.3) + t * 0.22 + i * 2.1) * H * 0.06 + Math.sin(x * 0.0115 + t * 0.37 + i) * H * 0.022;
+      const n1 = 0.5 + 0.5 * Math.sin(x * 0.021 + t * 0.8 + i * 1.7), n2 = 0.5 + 0.5 * Math.sin(x * 0.0058 - t * 0.27 + i * 2.4);
+      const side = 0.3 + 0.7 * Math.min(1, Math.max(0, (x / W - 0.2) / 0.4));
+      ctx.globalAlpha = Math.min(1, (0.05 + 0.15 * n2 * n2) * side * gain);
+      const h = H * (0.2 + 0.16 * n1 + boost * 0.08);
+      ctx.drawImage(strip, 0, 0, 1, 256, x, y - h, 5, h);
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(woods, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
+  for (const f of flies) {
+    const tw = 0.5 + 0.5 * Math.sin(t * f.sp + f.ph);
+    ctx.globalAlpha = Math.min(1, (0.12 + 0.75 * tw * tw) * (light ? 0.6 : 1) * (1 + boost));
+    const s = f.s * (1 + boost * 0.8);
+    ctx.drawImage(glow, f.x + Math.sin(t * 0.31 + f.ph) * 16 - s / 2, f.y + Math.cos(t * 0.23 + f.ph * 1.7) * 10 - boost * 26 - s / 2, s, s);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+
+function tick(ms) {
+  raf = 0;
+  const t = ms / 1000;
+  if (t - lastT >= 1 / 32) { boost *= Math.exp(-(t - lastT) / 1.3); if (boost < 0.004) boost = 0; lastT = t; draw(t); }
+  run();
+}
+function run() { if (!raf && onScreen && !document.hidden && !still.matches) raf = requestAnimationFrame(tick); }
+
+let pending = 0;
+const rebuild = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { build(); run(); }); };
+if ('ResizeObserver' in window) new ResizeObserver(rebuild).observe(cv); else addEventListener('resize', rebuild);
+if ('IntersectionObserver' in window) new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; run(); }).observe(cv);
+document.addEventListener('visibilitychange', run);
+still.addEventListener('change', () => { boost = 0; rebuild(); });
+window.forestArt = { redraw: rebuild, pulse() { if (!still.matches) { boost = 1; run(); } } };
+build(); run();
 })();
 </script>
 </body>
