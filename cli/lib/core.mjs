@@ -297,12 +297,13 @@ export class Rpc {
 }
 
 /** Sends an ordinary self-paid EIP-1559 transaction and waits for its receipt. */
-export async function sendPlain(rpc, config, wallet, { to = null, data = '0x', value = 0n, gasLimit = null }) {
+export async function sendPlain(rpc, config, wallet, { to = null, data = '0x', value = 0n, gasLimit = null, maxFeePerGas = null }) {
   const [nonceHex, gasPriceHex] = await Promise.all([
     rpc.call('eth_getTransactionCount', [wallet.address, 'pending']),
     rpc.call('eth_gasPrice', []),
   ]);
-  const maxFeePerGas = BigInt(gasPriceHex) * 2n;
+  // The node checks the balance against gasLimit x maxFeePerGas, so a caller short of funds can pass a lower ceiling.
+  if (maxFeePerGas === null) maxFeePerGas = BigInt(gasPriceHex) * 2n;
   if (gasLimit === null) {
     const est = await rpc.call('eth_estimateGas', [
       { from: wallet.address, ...(to ? { to } : {}), data, value: ethers.toQuantity(value) },

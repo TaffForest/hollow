@@ -1,0 +1,30 @@
+Hi Code,
+
+Thank you for the review and for queuing ForestSwap.
+
+We would like to enter Track 1 as well. Our sponsor policy is deployed and source verified, and is ready for the vault lock.
+
+Team: Forest Staking
+
+Sponsor (HollowSponsor), paused and unfunded:
+0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c
+https://atlantic.pharosscan.xyz/address/0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c
+
+Gas-price cap: 10 gwei
+
+Its stake source (DemoStaking), source verified:
+0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03
+
+Public source:
+https://github.com/TaffForest/hollow/tree/forestswap
+The contract is contracts/HollowSponsor.sol, with tests in test/HollowSponsor.t.sol.
+
+What it does:
+HollowSponsor is "the fuel card for Pharos". A sponsor pays the gas of the accounts staked with it, up to an allowance per 10-minute epoch that is set by the size of their stake. willPay is deterministic and writes one storage slot per sender. It only sponsors calls the owner has listed (ReferenceApp.run and the staking contract's delegate), with a gas limit cap of 300,000 per call. It has 64 Foundry tests, including 4 fuzz tests.
+
+On Atlantic it reads stake from our demo staking contract, because Forest's Atlantic validator has been decommissioned.
+
+Once the vault is locked we will unpause it and run our boundary suite through it.
+
+Thank you,
+Taff - Forest Staking

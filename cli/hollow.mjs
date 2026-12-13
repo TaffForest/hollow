@@ -58,6 +58,7 @@ Stake and vouchers (Hollow)
 
 Operating a sponsor
   deploy [--with-demo-app] --broadcast    Deploy DemoStaking and HollowSponsor, set rules and tiers
+                                          (--max-fee-gwei <n> lowers the fee ceiling, for a deployer with little balance)
   deploy --stake-source pharos --broadcast   Same, reading real delegations to your Pharos validator pool
   fund --amount 200 --broadcast           Set the vault gas-price cap, then lock funds
   unpause --broadcast                     Start sponsoring
@@ -373,10 +374,12 @@ async function main() {
       const deployOne = async (name, ctorArgs) => {
         const art = artifact(name);
         const data = ethers.concat([art.bytecode.object, new ethers.Interface(art.abi).encodeDeploy(ctorArgs)]);
-        const r = await sendPlain(rpc, config, wallet, { data });
+        const r = await sendPlain(rpc, config, wallet, { data, maxFeePerGas: deployMaxFee });
         console.log(`  ${name} at ${r.contractAddress} (${r.transactionHash})`);
         return { address: ethers.getAddress(r.contractAddress), tx: r.transactionHash };
       };
+      // --max-fee-gwei lowers the fee ceiling for the deployment, and with it the balance the node asks the deployer to hold.
+      const deployMaxFee = args['max-fee-gwei'] ? ethers.parseUnits(String(args['max-fee-gwei']), 'gwei') : null;
       const cap = c.maxGasLimitPerCall;
       const registry = config.contracts.sponsorRegistry;
       console.log(`deployer ${wallet.address}; registry ${registry}; epoch ${c.epochLengthSeconds}s; sync valid for ${c.syncTtlEpochs} epochs`);
@@ -384,7 +387,7 @@ async function main() {
 
       const out = { chainId: config.network.chainId, deployer: wallet.address, sponsorRegistry: registry, steps: [] };
       const step = async (label, to, data) => {
-        const r = await sendPlain(rpc, config, wallet, { to, data });
+        const r = await sendPlain(rpc, config, wallet, { to, data, maxFeePerGas: deployMaxFee });
         out.steps.push({ step: label, txHash: r.transactionHash, block: Number(BigInt(r.blockNumber)) });
         console.log(`  ${label} (${r.transactionHash})`);
       };

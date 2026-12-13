@@ -1,0 +1,36 @@
+{
+  "chainId": 688689,
+  "deployer": "0x4033f65FC8cCB65Cc887DE8D3f26fD31e189f806",
+  "sponsorRegistry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+  "steps": [
+    {
+      "step": "deploy DemoStaking",
+      "txHash": "0x758e2a90e8b389cbceca4495c9fe05722c2ca7d941369086b7878c31d41e00a6"
+    },
+    {
+      "step": "deploy HollowSponsor",
+      "txHash": "0x3e8e94109dea8fa4a639dff56f94bccba93ab91049f7d7d3c200e8b1e26c1836"
+    },
+    {
+      "step": "setRule app.run(uint256)",
+      "txHash": "0xc93038a92831fd0a6ad1cbe36d62cfdf046588af1c0b3f70aa42fc5bd213ce8f",
+      "block": 34590400
+    },
+    {
+      "step": "setRule delegate with value",
+      "txHash": "0x4bcf889ca0ec9590681c370f5382e34e00232ec82b7889b6af25166d96fd5bb9",
+      "block": 34590405
+    },
+    {
+      "step": "setTiers",
+      "txHash": "0x1fb54c132bf23d09b77a2ba95926a6747d426a62422551885a782d820d01d663",
+      "block": 34590411
+    }
+  ],
+  "hollowSponsor": "0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c",
+  "stakeSourceKind": "demo",
+  "stakeSource": "0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03",
+  "stakingTarget": "0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03",
+  "demoStaking": "0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03",
+  "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983"
+}

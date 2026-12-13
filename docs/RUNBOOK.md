@@ -90,6 +90,8 @@ Open each transaction hash on https://atlantic.pharosscan.xyz and confirm it is 
 
 ## 7. Optional: ask for funding for the example sponsor
 
+**Status, 13 Dec 2026:** `HollowSponsor` is deployed at `0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c` (with `DemoStaking` at `0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03`), source-verified, paused and unfunded. It was deployed with `node cli/hollow.mjs deploy --max-fee-gwei 2 --broadcast`; the lower fee ceiling lets a deployer holding about 0.03 PROS pass the node's balance check. The organisers have offered to lock the vault for it: the reply they need (sponsor address and gas-price cap, by Wed 16 Dec 2026, 23:59 UTC+8) is in [`track1-email.txt`](track1-email.txt). Step 8 below starts at `unpause` once the vault is locked, skipping `deploy` and `fund`.
+
 The Track 2 entry is complete without this step. The tool is proven against the official sponsor in steps 4 and 5. Do this only if you also want the example policy, `HollowSponsor`, running on Atlantic.
 
 A self-deployed sponsor needs a locked balance above the registry water level: about 200 test PROS at a 10 gwei gas-price cap (the guide quotes about 400 at 20 gwei). The organisers fund reviewed Track 1 sponsors on request. The request must be emailed by Wed 16 Dec 2026, 23:59 UTC+8, and the repository must be public first.
