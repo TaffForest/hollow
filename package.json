@@ -1,0 +1,26 @@
+{
+  "name": "hollow-sponsor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hollow: preflight guard, gas check, pool monitor and fee attribution for Pharos sponsored transactions (type 0x53), with a stake-earned sponsor policy as the worked example",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "bin": {
+    "hollow": "./cli/hollow.mjs"
+  },
+  "scripts": {
+    "hollow": "node cli/hollow.mjs",
+    "selfcheck": "node cli/hollow.mjs selfcheck",
+    "test": "npm run test:contracts && npm run test:cli",
+    "test:contracts": "forge test",
+    "test:cli": "node --test test/cli/integration.test.mjs",
+    "verify:preflight": "node cli/hollow.mjs verify --sponsor challenge",
+    "verify:onchain": "node cli/hollow.mjs verify --sponsor challenge --broadcast"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  }
+}

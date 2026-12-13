@@ -1,0 +1,45 @@
+{
+  "network": {
+    "name": "Pharos Atlantic Testnet",
+    "chainId": 688689,
+    "nativeSymbol": "PHRS",
+    "defaultRpcUrl": "https://atlantic.dplabs-internal.com",
+    "explorerUrl": "https://atlantic.pharosscan.xyz"
+  },
+  "contracts": {
+    "sponsorRegistry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+    "challengeSponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+    "referenceApp": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+    "pharosStaking": "0x4100000000000000000000000000000000000000"
+  },
+  "gas": {
+    "estimateBufferBps": 12000,
+    "fallbackGasLimit": "150000",
+    "defaultMaxFeeGwei": "1",
+    "defaultTipGwei": "0",
+    "receiptTimeoutSeconds": 90
+  },
+  "hollow": {
+    "epochLengthSeconds": 600,
+    "syncTtlEpochs": 6,
+    "bucketCapWei": "0",
+    "unbondingSeconds": 3600,
+    "maxGasLimitPerCall": 300000,
+    "vaultMaxGasPriceGwei": "10",
+    "tiers": [
+      {
+        "minStake": "0.001",
+        "perEpoch": "0.006"
+      },
+      {
+        "minStake": "0.01",
+        "perEpoch": "0.03"
+      }
+    ],
+    "pharosPoolId": ""
+  },
+  "pool": {
+    "waterLevelGasUnits": "20000000000",
+    "warnMarginBps": 1000
+  }
+}

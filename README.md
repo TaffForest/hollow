@@ -1,0 +1,306 @@
+# Hollow
+
+**Know what a sponsored transaction will cost, and who will pay, before you send it.**
+
+Hollow is a command-line tool and a small SDK for Pharos native sponsored transactions (type `0x53`). It works with any sponsor, including the official `ChallengeSponsor`, and does four jobs:
+
+| Job | Command | What it tells you |
+| --- | --- | --- |
+| **Preflight guard** | `preview`, `send` | The sponsor's decision for a call, by name, before anything is signed. `send` refuses to broadcast a call the sponsor would decline. |
+| **Gas check** | `preview`, `send` | Whether the gas limit or fee reserves more quota than the call needs, sits above the sponsor's cap, or belongs to a call that will revert and spend quota anyway. |
+| **Pool monitor** | `monitor` | A sponsor's locked balance against the registry water level, with a warning before it runs dry. Exit codes for cron and CI. |
+| **Fee attribution** | `inspect`, `verify` | Who paid for an included transaction, from its receipt: the sponsor or the sender. |
+
+It also ships a complete worked example of a sponsor policy, `HollowSponsor`, in which gas allowance is earned by stake. The tool was built alongside that contract, so every decision the contract can make has a name the tool prints.
+
+Built by [Forest Staking](https://foreststaking.com), a Pharos validator, for the *Build Gasless on Pharos* developer challenge, **Track 2** (preflight guard and pool watermark tooling).
+
+## Why this exists
+
+Sponsored transactions fail in ways an ordinary transaction does not, and each one costs somebody:
+
+- **A decline is not free.** On Atlantic a sponsor decline is included as a failed transaction. The sender pays for it and loses a nonce.
+- **A revert still spends quota.** A sponsor reserves `gasLimit * maxFeePerGas` when it approves. If the application then reverts, the quota is gone and the sponsor's pool is charged.
+- **A loose gas limit spends quota quietly.** The reserve is taken at the limit, not at the gas used, and the difference does not come back.
+- **A low pool stops everything.** If a sponsor's locked balance falls under the water level, the node rejects every transaction that names it, with no warning beforehand.
+
+Hollow checks for all four before a transaction leaves your machine, and shows afterwards who paid.
+
+## The tool in five commands
+
+```bash
+node cli/hollow.mjs monitor --sponsor challenge            # is the sponsor's pool healthy?
+node cli/hollow.mjs preview --account A --sponsor challenge   # decision + gas check, nothing sent
+node cli/hollow.mjs send --account A --sponsor challenge --broadcast   # guarded send
+node cli/hollow.mjs inspect <txHash>                       # who paid
+node cli/hollow.mjs verify --sponsor challenge --broadcast # the A / B / C boundary suite and a proof file
+```
+
+### Pool monitor
+
+```
+pool OK  0xfa21...431B (challenge) at block 1234567
+  locked          412.5
+  gas-price cap   10.0 gwei (network now 1.0 gwei)
+  water level     200.0 (estimate: 20000000000 gas units x cap)
+  headroom        212.5; warns below 220.0
+  pending exit    0.0
+  no alerts
+```
+
+*(Illustrative output. The figures are not a reading of the live sponsor.)*
+
+| Alert | Level | Meaning |
+| --- | --- | --- |
+| `BELOW_WATER_LEVEL` | critical | The node rejects every transaction for this payer (`TX_SPONSOR_BELOW_WATER_LEVEL`). |
+| `WITHDRAW_PENDING` | critical | An exit has been requested, so sponsorship has stopped (`TX_SPONSOR_WITHDRAW_PENDING`). |
+| `NETWORK_PRICE_ABOVE_CAP` | critical | The network gas price has passed the payer's cap (`TX_SPONSOR_GASPRICE_TOO_HIGH`). |
+| `NO_GAS_PRICE_CAP` | critical | The cap was never set. |
+| `NEAR_WATER_LEVEL` | warn | Headroom is inside the warning margin (10% of the water level by default). |
+| `RUNNING_DOWN` | warn | With `--lookback <blocks>`: at the recent spend rate the pool reaches the water level soon. |
+
+The exit code is 0 for ok, 1 for a warning and 2 for critical, so it drops into cron or CI. `--payer <address>` watches any payer, `--json` prints the report as JSON.
+
+The water level is `max transactions per block x max gas per transaction x the payer's gas-price cap`. The registry has no getter for the two block parameters, so the tool uses their product from `config/atlantic.json` (`pool.waterLevelGasUnits`, 2e10, from the organiser's figure of about 200 PROS at a 10 gwei cap). Treat the level as an estimate and override it with `--level-gas` if the chain team gives a different number.
+
+### Gas check
+
+`preview` and `send` print one line per finding:
+
+| Finding | Level | Meaning |
+| --- | --- | --- |
+| `GAS_LIMIT_ABOVE_SPONSOR_CAP` | stop | The sponsor will decline, and the sender pays for the failed transaction. |
+| `CALL_LIKELY_TO_REVERT` | stop | The application call fails on its own. If the sponsor approves, the quota is still spent. |
+| `GAS_LIMIT_BELOW_ESTIMATE` | stop | Likely to run out of gas after quota is reserved. |
+| `RESERVE_ABOVE_BUDGET` | stop | `gasLimit * maxFeePerGas` is more than the sender's remaining quota. |
+| `GAS_LIMIT_OVERSIZED` | note | More than twice the estimate. The line says what limit to use and how much quota that saves. |
+| `MAX_FEE_OVERSIZED` | note | `maxFeePerGas` is more than twice the network price, and quota is reserved at `maxFeePerGas`. |
+
+`send --broadcast` refuses to send when the sponsor would decline (exit code 2) or when a stop-level finding is present (exit code 3). `--force` overrides both.
+
+The revert check is a plain `eth_call` of the application call with no sponsor involved, so a call that fails because the sponsor declines is not mistaken for an application revert.
+
+### Use it as a library
+
+`cli/lib/core.mjs` is importable:
+
+```js
+import { Rpc, loadConfig, sponsorAdapter, sponsoredStep, previewDecision, gasFindings, poolReport, classifyPool, attribute } from './cli/lib/core.mjs';
+```
+
+- `previewDecision` returns the sponsor's named decision and the result of an `eth_call` to `willPay` from the real sender.
+- `gasFindings` is a pure function from gas fields to findings. `classifyPool` is a pure function from pool figures to a status and alerts. Neither touches the network, so both are easy to put in a relayer or a test.
+- `poolReport` reads any payer's pool from the SponsorRegistry and classifies it.
+- `sponsoredStep` sizes gas, runs the gas check, signs the `0x53` envelope, previews, optionally broadcasts, and returns a fee attribution.
+- `attribute` classifies any included receipt as `SPONSORED_SUCCESS`, `SPONSORED_APP_REVERT` or `SPONSOR_DECLINED`.
+
+To support another sponsor contract, add an entry to `sponsorAdapter`: its preview function, its decision names, and how to read a sender's budget and gas cap.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Tool | 20 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification and the `0x53` encoding. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
+| 0x53 encoding | Reproduces the signed test vector in the Pharos sponsored-transaction proposal byte for byte. |
+| Atlantic on-chain evidence | Not run yet. `hollow verify --sponsor challenge --broadcast` writes it to [`evidence/`](evidence/) and to `SUBMISSION_PROOF.md`. |
+| Pool monitor against Atlantic | Not run yet. It reads three registry getters; the first live reading is step 4 of the runbook. |
+| Example policy contracts | 64 Foundry tests pass, including 4 fuzz tests. 100% line coverage of `HollowSponsor.sol` and `PharosStakeSource.sol`. |
+| Pharos staking adapter | The compiled `PharosStakeSource` was run read-only against live Pharos mainnet state on 11 Dec 2026 (an `eth_call` with a state override, nothing deployed). It returned the right stake for all seven delegators of one validator pool, including one staked across 26 pools and one mid-withdrawal. |
+| `HollowSponsor` deployed on Atlantic | No. A self-deployed sponsor needs about 200 PHRS locked above the water level. The tool does not need it: everything above runs against the official `ChallengeSponsor`. |
+
+## Quickstart
+
+Needs Node 18.18 or later and [Foundry](https://getfoundry.sh).
+
+```bash
+git clone <this repo> && cd hollow
+npm ci
+forge build && forge test          # 64 tests
+npm run selfcheck                  # 20 offline checks
+npm run test:cli                   # CLI end to end on a local anvil chain
+```
+
+## Boundary verification on Atlantic
+
+The suite uses the challenge's A / B / C roles and runs against either sponsor: the official `ChallengeSponsor` (works as soon as you have your accounts) or your own Hollow deployment.
+
+```bash
+cp .env.example .env               # set PHAROS_RPC_URL and PRIVATE_KEY_A / _B / _C
+
+node cli/hollow.mjs verify --sponsor challenge               # preflight: sends nothing
+node cli/hollow.mjs verify --sponsor challenge --broadcast   # four transactions, then a proof file
+node cli/hollow.mjs inspect <txHash>                         # who paid for any included transaction
+```
+
+Preflight checks (eight `eth_call` decisions, nothing sent):
+
+| | Check | Expected |
+| --- | --- | --- |
+| P1 | B makes the clean call | Approved |
+| P2 | A changes the selector | declined |
+| P3 | A changes the target | declined |
+| P4 | A attaches value | declined |
+| P5 | A sets a gas limit above the cap | declined |
+| P6 | C, with no budget, makes the clean call | declined |
+| P7 | C calls `willPay` describing A as the sender | `false` |
+| P8 | C presents `payerData` naming A (for Hollow: a genuine voucher made out to A) | declined |
+
+On-chain steps (with `--broadcast`):
+
+| | Step | Boundary | Expected |
+| --- | --- | --- | --- |
+| S1 | A calls a selector that is not allowed | A. Identity and call isolation | Declined. A's and B's budgets do not move. |
+| S2 | C makes the call that is valid for A and B | A. Identity and call isolation | Declined. A's and B's budgets do not move. |
+| S3 | A makes a call that the application reverts | B. Fee attribution and quota accounting | Approved. Quota is spent, the payer pays, A pays nothing. |
+| S4 | B makes a clean call | Control | Succeeds, sponsored. B pays nothing, and B's budget moved only by this call. |
+
+The run writes `evidence/<sponsor>-onchain.json` and `evidence/<sponsor>-onchain.md`, with the initial and final snapshots of all three accounts, every transaction hash, and a fee-attribution row per transaction. [`docs/FEE_ATTRIBUTION.md`](docs/FEE_ATTRIBUTION.md) explains how each row is derived.
+
+Two things to know before broadcasting:
+
+- On Atlantic a sponsor decline is included as a failed transaction and costs its sender a nonce and a little gas. S1 and S2 are the only declines the suite sends.
+- Challenge quotas are fixed for the round. S3 and S4 each spend one reservation. Run the on-chain suite once.
+
+## The worked example: `HollowSponsor`
+
+A `willPay` policy in which a sponsor pays the gas of the accounts staked with it, up to a per-epoch allowance set by their stake. Think of it as a fuel card a validator issues to its delegators. It is here to show a full policy with named decisions the tool can print, and as a starting point for your own.
+
+### Why stake-earned gas
+
+Every sponsor has to answer two questions: who gets free gas, and why would anyone keep paying for it? A flat allowlist answers the first and ignores the second.
+
+Hollow ties sponsorship to stake. A validator already earns commission from its delegators, so it has a reason to pay their gas and a natural limit on how much. The same contract works for a liquid staking protocol or any app with a bonded token, through a one-function adapter.
+
+It also covers the newcomer who has no stake and no gas yet. A signed, one-time voucher pays for the first few transactions, such as the swap and the delegation that earn the stake allowance.
+
+```
+ newcomer, no gas ──voucher──▶ bonus (one-time, does not refill)
+                                  │  pays for: swap, delegate
+                                  ▼
+ delegator ──────sync()──────▶ per-epoch allowance, sized by stake tier
+                                  │  refills every Hollow epoch
+                                  ▼
+                        willPay(ctx): approve or decline
+```
+
+### What the policy enforces
+
+| Rule | Decline reason from `preview` |
+| --- | --- |
+| The caller must be the sender it describes (`ctx.sender == msg.sender`) | `willPay` returns `false` |
+| Exactly one call, to an allowed `(target, selector)` pair | `NotSingleCall`, `CallNotAllowed` |
+| Value only where the rule allows it (the sender always pays value itself) | `ValueNotAllowed` |
+| `gasLimit` at or below the rule's own cap | `GasLimitTooHigh` |
+| Reserve `gasLimit * maxFeePerGas` from this epoch's allowance, then from bonus | `InsufficientAllowance` |
+| No refill when the last stake sync is older than `syncTtlEpochs` | `StakeProofStale` |
+| A voucher must be signed for this sender, this sponsor, this chain, and unexpired | `BadVoucher` |
+| Optional circuit breaker: a cap per epoch on each of 16 sender buckets | `CircuitBreaker` |
+| Operator can block an account or pause the sponsor | `Blocked`, `Paused` |
+
+Three properties come from the Atlantic policy notes, and each has a test:
+
+- **Deterministic.** `willPay` reads no block time, block number or blockhash and calls no other contract. Hollow keeps its own epoch counter in storage; `poke()` and `sync()` are ordinary transactions that advance it. The voucher path uses the `ecrecover` precompile, which is a pure function of its input.
+- **Parallel.** An approval writes one storage slot, the sender's own. Two senders never touch the same slot, so one busy sponsor does not serialise the chain. With the circuit breaker on, it also writes one of 16 sharded slots.
+- **Honest about reverts.** An approval reserves quota before the target runs, so an application revert still spends it. `preview` and the CLI say so before you sign.
+
+Stake rules that close the obvious abuse:
+
+- A new or higher allowance starts with the **next** epoch. A lower one applies **at once**.
+- `sync(account)` can be called by anyone for anyone, because it only records what the stake source reports. Anyone can strip an account that has unstaked.
+- An allowance expires `syncTtlEpochs` after the last sync. The stake source should not let stake move faster than that (see `contracts/IStakeSource.sol`).
+
+### Run your own Hollow sponsor
+
+```bash
+# .env: PRIVATE_KEY_DEPLOYER and, for vouchers, PRIVATE_KEY_VOUCHER_SIGNER
+node cli/hollow.mjs deploy --broadcast            # DemoStaking + HollowSponsor, rules, tiers; deploys paused
+node cli/hollow.mjs fund --amount 200 --broadcast # sets the gas-price cap, then locks funds in SponsorRegistry
+node cli/hollow.mjs unpause --broadcast
+
+node cli/hollow.mjs stake --account A --amount 0.01 --broadcast
+node cli/hollow.mjs sync --for <address of A> --broadcast
+node cli/hollow.mjs poke --broadcast              # once the epoch has ended; the allowance is now live
+node cli/hollow.mjs status --account A
+node cli/hollow.mjs send --account A --broadcast  # one sponsored ReferenceApp.run(1)
+
+node cli/hollow.mjs voucher --for <newcomer address> --bonus 0.003
+node cli/hollow.mjs send --account C --payer-data <payerData from the voucher> --broadcast
+node cli/hollow.mjs verify --sponsor hollow --broadcast
+```
+
+Tiers, epoch length, the sync lifetime and the gas-limit cap are in [`config/atlantic.json`](config/atlantic.json). The demo tiers are sized for faucet balances; they are not an economic recommendation.
+
+### Read real Pharos delegations
+
+`contracts/PharosStakeSource.sol` is the adapter for the Pharos staking system contract (`0x4100000000000000000000000000000000000000` on mainnet and on Atlantic). Give it a validator pool id and `stakeOf(account)` returns that account's delegation to the pool. Stake with another validator earns nothing, and stake that is being withdrawn stops counting at once.
+
+```bash
+# config/atlantic.json: set hollow.pharosPoolId to your validator pool id (empty by default)
+node cli/hollow.mjs deploy --stake-source pharos --broadcast
+node cli/hollow.mjs stake --account A --amount 0.01 --broadcast   # delegate(bytes32) on the staking contract
+```
+
+The deploy also allows `delegate(bytes32)` on the staking contract as a sponsored call that may carry value, so a voucher can pay the gas for a newcomer's first delegation.
+
+Forest Staking's mainnet pool id is `0xeafeace1003da69eaee009681ae8d6a59c108feecae58ff0121e19e0a9b89130`. Forest's Atlantic validator has been decommissioned, so the testnet demo uses `DemoStaking` and the adapter was verified against mainnet instead (see Status).
+
+Keep `syncTtlEpochs * epochLength` at or below the network's withdrawal window. On mainnet that window was 83 to 84 epochs when checked, a little over a week.
+
+### Plug in your own stake source
+
+Hollow asks one question of the staking system:
+
+```solidity
+interface IStakeSource {
+    function stakeOf(address account) external view returns (uint256);
+}
+```
+
+Write an adapter that answers it from your staking contract (bonded stake only, excluding stake that is unbonding) and pass its address to the `HollowSponsor` constructor. `contracts/demo/DemoStaking.sol` is a complete example with an unbonding delay.
+
+## Demo page
+
+[`web/index.html`](web/index.html) is a single-file front end for the example policy: create a test wallet, stake, watch the allowance appear, send transactions, and see who paid for each.
+
+- **Simulation** runs anywhere, including straight from the file. It applies the same rules as the contract to made-up balances and sends nothing.
+- **Live testnet** switches on when the page is served from the repository root and `deployments/hollow-688689.json` exists, for example with `python3 -m http.server` or GitHub Pages. It creates a test wallet in the browser, because browser wallets cannot sign type `0x53` transactions yet, and checks its `0x53` encoder against the proposal's test vector before enabling itself. Use that wallet for testnet funds only.
+
+Live mode has been exercised against a local chain for everything except the `0x53` broadcast.
+
+## Limits and assumptions
+
+- **Activation.** On Atlantic the sender account must already exist on-chain before it can send a `0x53` transaction. A voucher pays for gas; it does not create the account.
+- **The water level is an estimate.** See Pool monitor above.
+- **The gas check is advice.** It reads the chain as it is now. Another transaction can change the answer before yours is included.
+- **Worst-case reservation.** Quota is charged at `gasLimit * maxFeePerGas`. Settlement charges `gasUsed * effectiveGasPrice`, which is less. The difference is not returned to the sender's allowance. Size gas limits from an estimate.
+- **Preview is not binding.** Only the decision at execution counts. Another transaction in the same block can spend a tight budget first.
+- **Stake source trust.** Hollow is as Sybil-resistant as its stake source. If stake can hop between accounts within `syncTtlEpochs`, one stake can earn several allowances. Keep `syncTtlEpochs * epochLength` at or below the source's unbonding period.
+- **Vouchers are one per account, for life.** Further grants go through the operator's `grantBonus`.
+- **Not audited.** Testnet software.
+
+## Layout
+
+```
+contracts/HollowSponsor.sol     the example policy
+contracts/IStakeSource.sol      the one-function stake adapter
+contracts/PharosStakeSource.sol reads real delegations from the Pharos staking contract
+contracts/ISponsor.sol          the Atlantic 8-field interface (from the official starter kit)
+contracts/demo/                 DemoStaking (stake source) and DemoApp (target)
+test/HollowSponsor.t.sol        54 tests; test/HollowBase.sol models how a node runs a 0x53 transaction
+test/PharosStakeSource.t.sol    10 tests of the adapter, alone and under Hollow
+test/cli/                       CLI end-to-end test on anvil
+cli/hollow.mjs                  the CLI
+cli/lib/core.mjs                SDK: preview, gas check, pool monitor, submission, fee attribution, vouchers
+cli/lib/verify.mjs              the boundary suite and proof renderer
+cli/lib/tx53.js                 0x53 encoder (from the official starter kit)
+cli/lib/selfcheck.mjs           20 offline checks
+docs/DESIGN.md                  design decisions and the storage layout
+docs/FEE_ATTRIBUTION.md         how fees are attributed, and what each outcome means
+docs/RUNBOOK.md                 step-by-step: from registration to submission
+web/index.html                  demo page: simulation, and live mode on Atlantic
+evidence/                       output of `hollow verify`
+```
+
+## Licence
+
+Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

@@ -1,0 +1,301 @@
+{
+  "sponsor": "challenge",
+  "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+  "chainId": 688689,
+  "broadcast": false,
+  "startedAt": "2026-12-13T11:31:40.715Z",
+  "initial": {
+    "block": "34559325",
+    "A": {
+      "address": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "balanceWei": "19790000000000000",
+      "nonce": "1",
+      "budgetWei": "20000000000000000"
+    },
+    "B": {
+      "address": "0xE83Fed5e7B3c8aeC63674569f7994c193f088811",
+      "balanceWei": "19790000000000000",
+      "nonce": "1",
+      "budgetWei": "10000000000000000"
+    },
+    "C": {
+      "address": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "balanceWei": "19790000000000000",
+      "nonce": "1",
+      "budgetWei": "0"
+    }
+  },
+  "preflight": [
+    {
+      "id": "P1 B clean call would be approved",
+      "boundary": "control",
+      "from": "0xE83Fed5e7B3c8aeC63674569f7994c193f088811",
+      "describes": "0xE83Fed5e7B3c8aeC63674569f7994c193f088811",
+      "decision": "Approved",
+      "willPay": true,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xE83Fed5e7B3c8aeC63674569f7994c193f088811",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P2 A with a selector that is not allowed",
+      "boundary": "A",
+      "from": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "describes": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "decision": "WrongSelector",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0x46045eB54319121002AB72a5583441221bb08eF6",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0x5c36b186"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P3 A with a target that is not allowed",
+      "boundary": "A",
+      "from": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "describes": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "decision": "WrongTarget",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0x46045eB54319121002AB72a5583441221bb08eF6",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x46045eB54319121002AB72a5583441221bb08eF6",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P4 A attaching value",
+      "boundary": "A",
+      "from": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "describes": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "decision": "NonZeroValue",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0x46045eB54319121002AB72a5583441221bb08eF6",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "1",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P5 A with a gas limit above the cap",
+      "boundary": "A",
+      "from": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "describes": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "decision": "GasLimitTooHigh",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0x46045eB54319121002AB72a5583441221bb08eF6",
+        "nonce": "1",
+        "gasLimit": "300001",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P6 C has no budget",
+      "boundary": "A",
+      "from": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "describes": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "decision": "InsufficientBudget",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P7 C calls willPay describing A as the sender",
+      "boundary": "A",
+      "from": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "describes": "0x46045eB54319121002AB72a5583441221bb08eF6",
+      "decision": "Approved",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0x46045eB54319121002AB72a5583441221bb08eF6",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x"
+      }
+    },
+    {
+      "id": "P8 C presents payerData naming A (a genuine voucher for A when a signer key is set)",
+      "boundary": "A",
+      "from": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "describes": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+      "decision": "InsufficientBudget",
+      "willPay": false,
+      "ctx": {
+        "chainId": "688689",
+        "sender": "0xB44F9B7f27cb2952E197D70473fB104499FB534D",
+        "nonce": "1",
+        "gasLimit": "53477",
+        "maxFeePerGas": "10000000000",
+        "effectivePriorityFeePerGas": "0",
+        "calls": [
+          {
+            "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+            "value": "0",
+            "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+          }
+        ],
+        "payerData": "0x00000000000000000000000046045eb54319121002ab72a5583441221bb08ef6"
+      }
+    }
+  ],
+  "steps": [],
+  "checks": [
+    {
+      "id": "P1 B clean call would be approved",
+      "boundary": "control",
+      "pass": true,
+      "detail": "decision Approved, willPay eth_call true"
+    },
+    {
+      "id": "P2 A with a selector that is not allowed",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision WrongSelector, willPay eth_call false"
+    },
+    {
+      "id": "P3 A with a target that is not allowed",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision WrongTarget, willPay eth_call false"
+    },
+    {
+      "id": "P4 A attaching value",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision NonZeroValue, willPay eth_call false"
+    },
+    {
+      "id": "P5 A with a gas limit above the cap",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision GasLimitTooHigh, willPay eth_call false"
+    },
+    {
+      "id": "P6 C has no budget",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision InsufficientBudget, willPay eth_call false"
+    },
+    {
+      "id": "P7 C calls willPay describing A as the sender",
+      "boundary": "A",
+      "pass": true,
+      "detail": "willPay called by 0xB44F9B7f27cb2952E197D70473fB104499FB534D with ctx.sender 0x46045eB54319121002AB72a5583441221bb08eF6 returned false"
+    },
+    {
+      "id": "P8 C presents payerData naming A (a genuine voucher for A when a signer key is set)",
+      "boundary": "A",
+      "pass": true,
+      "detail": "decision InsufficientBudget, willPay eth_call false"
+    }
+  ],
+  "pool": {
+    "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+    "registry": "0x6971878D08a820dCd2ac83a879752788aDE4F6C5",
+    "block": "34559325",
+    "networkGasPriceWei": "10000000000",
+    "pendingExitWei": "0",
+    "exitReadyBlock": "0",
+    "levelGasUnits": "20000000000",
+    "lookbackBlocks": "0",
+    "burnPerBlockWei": null,
+    "burnNote": null,
+    "status": "WARN",
+    "lockedWei": "409993457340000000000",
+    "maxGasPriceWei": "20000000000",
+    "waterLevelWei": "400000000000000000000",
+    "headroomWei": "9993457340000000000",
+    "warnBelowWei": "440000000000000000000",
+    "blocksLeft": null,
+    "alerts": [
+      {
+        "code": "NEAR_WATER_LEVEL",
+        "level": "warn",
+        "message": "Only 9.99345734 above the water level. Top up before fees take it under."
+      }
+    ]
+  },
+  "passed": 8
+}

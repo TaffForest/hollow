@@ -1,0 +1,14 @@
+Hollow
+Copyright 2026 Forest Staking
+
+This product includes software developed for the Pharos Atlantic Sponsored
+Transaction Challenge Starter Kit (code-tsao/pharos-sponsored-tx-challenge-starter-kit),
+licensed under the Apache License, Version 2.0:
+
+  - contracts/ISponsor.sol   (from tracks/01-policy-contract/contracts/ISponsor.sol, unchanged)
+  - cli/lib/tx53.js          (from lib/sponsored_tx.js, unchanged apart from a header comment)
+
+The administration and vault functions of contracts/HollowSponsor.sol follow the shape of
+contracts/ChallengeSponsor.sol in the same kit.
+
+lib/forge-std is the Foundry Standard Library, licensed under MIT or Apache-2.0.

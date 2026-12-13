@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+// Offline checks. No RPC, no keys from the environment.
+
+import { ethers } from 'ethers';
+import { decodeSponsoredTransaction, signSponsoredTransaction, WILLPAY_SELECTOR, WILLPAY_SIGNATURE } from './tx53.js';
+import { hollowIface, challengeIface, signVoucher, gasFindings, classifyPool } from './core.mjs';
+
+// Test vector from PharosNetwork/pharos-proposal, proposals/sponsored_transaction.md.
+// The two keys are the well-known 0x11..11 and 0x22..22 test keys; they hold nothing.
+export const VECTOR = {
+  senderKey: `0x${'11'.repeat(32)}`,
+  sender: '0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A',
+  payer: '0x1563915e194D8CfBA1943570603F7606A3115508',
+  tx: {
+    chainId: 1337n,
+    nonce: 0n,
+    maxPriorityFeePerGas: 1n,
+    maxFeePerGas: 10n,
+    gasLimit: 50000n,
+    to: null,
+    value: 0n,
+    data: '0x6000',
+    accessList: [],
+  },
+  payerData:
+    '0x8db884349cab407ff72e20e2210dce9c197fb20972669e5229c63b6797a9786813be0756a50d40116344bea784813e3edc06c12297b69c28bb517609c3da324f00',
+  signed:
+    '0x53f8aa82053980010a82c3508080826000c0941563915e194d8cfba1943570603f7606a3115508b8418db884349cab407ff72e20e2210dce9c197fb20972669e5229c63b6797a9786813be0756a50d40116344bea784813e3edc06c12297b69c28bb517609c3da324f0001a095792930f25103b264d0214d94b1474761e60ac682fcf4fb872025f7fc0464d0a04ada0eb20f64b5be56c19f9c34fcf026079129a9393da5d5171ab398a1d441eb',
+  hash: '0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe',
+};
+
+export function runChecks() {
+  const checks = [];
+  const check = (name, pass, detail = '') => checks.push({ name, pass: Boolean(pass), detail });
+
+  const decoded = decodeSponsoredTransaction(VECTOR.signed);
+  check('vector decodes to 14 fields and recovers the sender', decoded.sender === VECTOR.sender, decoded.sender);
+  check('vector payer', decoded.payer === VECTOR.payer, decoded.payer);
+  check('vector transaction hash', decoded.hash === VECTOR.hash, decoded.hash);
+
+  const wallet = new ethers.Wallet(VECTOR.senderKey);
+  const signed = signSponsoredTransaction(wallet, { ...VECTOR.tx, payer: VECTOR.payer, payerData: VECTOR.payerData });
+  check('encoder reproduces the signed vector byte for byte', signed.raw === VECTOR.signed);
+  check('encoder reproduces the transaction hash', signed.hash === VECTOR.hash, signed.hash);
+
+  check('willPay selector from its signature', ethers.id(WILLPAY_SIGNATURE).slice(0, 10) === WILLPAY_SELECTOR);
+  check('Hollow ABI uses the Atlantic willPay selector', hollowIface.getFunction('willPay').selector === WILLPAY_SELECTOR);
+  check(
+    'ChallengeSponsor preview takes the same context tuple',
+    challengeIface.getFunction('checkPayment').inputs[0].type === hollowIface.getFunction('preview').inputs[0].type
+  );
+
+  const signer = new ethers.Wallet(`0x${'22'.repeat(32)}`);
+  const voucher = signVoucher(signer, {
+    chainId: 688689,
+    sponsor: '0x000000000000000000000000000000000000c0de',
+    sender: VECTOR.sender,
+    bonusWei: 3_000_000_000_000_000n,
+    validUntilEpoch: 12n,
+  });
+  check('voucher payerData is 160 bytes', ethers.dataLength(voucher.payerData) === 160);
+  const [, , v, r, s] = ethers.AbiCoder.defaultAbiCoder().decode(['uint64', 'uint24', 'uint8', 'bytes32', 'bytes32'], voucher.payerData);
+  check('voucher signature recovers its signer', ethers.recoverAddress(voucher.digest, { v, r, s }) === signer.address);
+
+  // Gas check: pure rules, no RPC.
+  const codes = (input) => gasFindings(input).map((f) => f.code).join(',');
+  check('gas check passes a well-sized call', codes({ gasLimit: 60000n, estimatedGas: 50000n, gasCap: 300000n, maxFeePerGas: 10n ** 9n, networkFeeFloor: 10n ** 9n, appReverts: false }) === '');
+  check('gas check flags a limit above the sponsor cap', codes({ gasLimit: 300001n, gasCap: 300000n }) === 'GAS_LIMIT_ABOVE_SPONSOR_CAP');
+  check('gas check flags an oversized limit', codes({ gasLimit: 250000n, estimatedGas: 50000n, gasCap: 300000n }) === 'GAS_LIMIT_OVERSIZED');
+  check('gas check flags a call that reverts on its own', codes({ gasLimit: 60000n, appReverts: true }) === 'CALL_LIKELY_TO_REVERT');
+  check('gas check flags a reserve above the remaining quota', codes({ gasLimit: 100000n, maxFeePerGas: 10n ** 10n, budgetWei: 10n ** 14n }) === 'RESERVE_ABOVE_BUDGET');
+
+  // Pool monitor: 2e10 gas units at a 10 gwei cap is a 200 PROS water level.
+  const pros = (n) => ethers.parseEther(String(n));
+  const pool = (lockedWei, extra = {}) => classifyPool({ lockedWei, maxGasPriceWei: 10n ** 10n, levelGasUnits: 20_000_000_000n, ...extra });
+  check('pool water level is 200 at a 10 gwei cap', pool(pros(250)).waterLevelWei === pros(200) && pool(pros(250)).status === 'OK');
+  check('pool warns inside the margin', pool(pros(210)).status === 'WARN' && pool(pros(210)).alerts[0].code === 'NEAR_WATER_LEVEL');
+  check('pool is critical below the water level', pool(pros(199)).alerts[0].code === 'BELOW_WATER_LEVEL');
+  check('pool is critical while an exit is pending', pool(pros(250), { pendingExitWei: 1n }).status === 'CRITICAL');
+  check('pool is critical when the network price passes the cap', pool(pros(250), { networkGasPriceWei: 10n ** 10n + 1n }).alerts[0].code === 'NETWORK_PRICE_ABOVE_CAP');
+
+  return checks;
+}
+
+export function selfcheck() {
+  const checks = runChecks();
+  for (const c of checks) console.log(`${c.pass ? 'ok  ' : 'FAIL'}  ${c.name}${c.pass || !c.detail ? '' : ` (${c.detail})`}`);
+  const failed = checks.filter((c) => !c.pass).length;
+  console.log(failed === 0 ? `\n${checks.length} offline checks passed.` : `\n${failed} of ${checks.length} checks failed.`);
+  return failed === 0;
+}

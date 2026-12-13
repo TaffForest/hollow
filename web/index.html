@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Hollow demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Hollow demo is a one-page walkthrough of Hollow, Forest Staking's stake-earned gas sponsorship policy for Pharos, styled like Forest's Pharos gateway. You create a test wallet, stake, watch a per-epoch gas allowance appear, and send transactions to see whether Forest or you paid the fee. It runs as a labelled simulation, with a live mode for the Pharos Atlantic testnet. Also described as the fuel card for Pharos, a gasless transaction demo, a paymaster demo, or a sponsored transaction playground.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;600;700&family=Sora:wght@300;400;500;600;700&display=swap">
+<style>
+/* Brand: logo lockups, greens, Ink and Birch from Forest Staking's brand kit; UI type stays in Sora, as on the site.
+   Layout: Forest's gateway shell. Header band, centred hero with the "who paid" tiles, then two
+   columns of bracketed cards: your state on the left, send and activity on the right. */
+:root {
+  --bg: #0a0a0a; --paper: #121212; --card-top: #1e1e1e; --card-bottom: #181818; --surface: #181818;
+  --surface-2: #ffffff08; --input-bg: #00000073; --line: #262626; --line-strong: #ffffff29; --bracket: #444;
+  --text: #F2F6EE; --text-soft: #c9c9c9; --text-muted: #8d8d8d; --text-faint: #5d5d5d;
+  --green: #6B9C40; --green-bright: #A2CC3E; --green-ink: #0B0F08; --green-glow: #A2CC3E33; --btn-bg: #A2CC3E;
+  --amber: #fbbf24; --red: #f87171; --hatch: #ffffff0d; --footer-bg: #0a0f0c; --footer-fg: #8f9a93;
+  --sans: Sora, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-forest="light"] {
+  --bg: #f4f4f3; --paper: #fff; --card-top: #fff; --card-bottom: #f7f7f6; --surface: #fff;
+  --surface-2: #00000008; --input-bg: #00000009; --line: #e3e3e1; --line-strong: #0000002e; --bracket: #b5b5b2;
+  --text: #0B0F08; --text-soft: #333; --text-muted: #6b6b6b; --text-faint: #9a9a9a;
+  --green: #588B3C; --green-bright: #588B3C; --green-ink: #0B0F08; --green-glow: #588B3C2e; --btn-bg: #A2CC3E;
+  --amber: #b45309; --red: #dc2626; --hatch: #0000000d; --footer-bg: #0a0f0c; --footer-fg: #8f9a93;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--sans); }
+p, h1, h2 { margin: 0; }
+.inner { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.muted { color: var(--text-muted); } .dim { color: var(--text-faint); }
+.num { font-variant-numeric: tabular-nums; }
+.hash { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.label { font-size: 11px; line-height: 1.5; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+a { color: var(--green-bright); }
+button { font-family: var(--sans); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--green-bright); outline-offset: 2px; }
+
+/* header band */
+.site-head { background: var(--bg); padding-block: 14px; }
+.site-head .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.brand { display: flex; align-items: center; flex: none; }
+.brand img { display: block; height: 38px; width: auto; min-width: 120px; }
+.brand .on-white { display: none; }
+:root[data-forest="light"] .brand .on-black { display: none; }
+:root[data-forest="light"] .brand .on-white { display: block; }
+.slash { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding-left: 18px; border-left: 1px solid var(--line); }
+.tabs { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tab { font-size: 11.5px; letter-spacing: 0.02em; padding: 4px 10px; border: 1px solid var(--line); background: transparent; color: var(--text-muted); cursor: pointer; }
+.tab[aria-pressed="true"] { border-color: var(--line-strong); background: var(--surface); color: var(--text); }
+.tab:disabled { cursor: not-allowed; opacity: .5; }
+.icon-btn { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; padding: 0; }
+.icon-btn svg { width: 14px; height: 14px; }
+
+/* page ground */
+.ink { background-color: var(--paper); background-image: repeating-linear-gradient(135deg, var(--hatch) 0, var(--hatch) 1px, transparent 1px, transparent 10px); border-top: 1px solid var(--line); padding-block: 40px 56px; }
+.ink > .inner { display: flex; flex-direction: column; gap: 32px; }
+
+/* hero */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border: 1px solid var(--line-strong); color: var(--text-muted); white-space: nowrap; }
+.chip.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.green { color: var(--green-bright); border-color: color-mix(in srgb, var(--green-bright) 45%, transparent); }
+.chip.amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.chip.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+h1 { font-weight: 500; font-size: clamp(32px, 6.4vw, 56px); line-height: 1.05; letter-spacing: -0.025em; text-wrap: balance; }
+.lede { max-width: 60ch; font-size: 16px; line-height: 1.65; color: var(--text-muted); }
+.tiles { width: 100%; max-width: 720px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--line); background: var(--surface-2); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.tile .v { font-size: 20px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile.green .v { color: var(--green-bright); }
+.tile .u { font-size: 11px; color: var(--text-faint); }
+.notice { width: 100%; max-width: 720px; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); background: var(--surface-2); padding: 9px 12px; font-size: 13px; line-height: 1.5; text-align: left; }
+.notice.green { border-color: color-mix(in srgb, var(--green-bright) 45%, transparent); color: var(--green-bright); }
+.hint { display: flex; gap: 12px; align-items: baseline; border: 1px solid var(--line); border-left: 2px solid var(--green-bright); background: var(--surface); padding: 12px 14px; }
+.hint .k { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--green-bright); flex: none; }
+
+/* the fuel card: an object with one look in both themes; sized in container units so it scales as one piece */
+.hero-top { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.hero-text { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
+.fuelcard-wrap { width: min(94%, 520px); container-type: inline-size; flex: none; margin-block: 8px; }
+.fuelcard { aspect-ratio: 860 / 542; box-sizing: border-box; border-radius: 3.95cqw; overflow: hidden; padding: 5.12cqw 5.58cqw; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F2F6EE; font-family: Inter, var(--sans); transform: rotate(-4deg);
+  box-shadow: 0 2.5cqw 9cqw rgba(0, 0, 0, .45), 0 0 0 1px rgba(242, 246, 238, .14);
+  background: linear-gradient(150deg, rgba(0,0,0,0) calc(100% - 20.93cqw), #588B3C calc(100% - 20.93cqw), #588B3C calc(100% - 17.44cqw), #6B9C40 calc(100% - 17.44cqw), #6B9C40 calc(100% - 13.95cqw), #7CAB41 calc(100% - 13.95cqw), #7CAB41 calc(100% - 10.47cqw), #8EBA3E calc(100% - 10.47cqw), #8EBA3E calc(100% - 6.98cqw), #9ECB3D calc(100% - 6.98cqw), #9ECB3D calc(100% - 3.49cqw), #B1D245 calc(100% - 3.49cqw), #B1D245 100%), #0B0F08; }
+.fc-row { display: flex; justify-content: space-between; align-items: center; }
+.fc-forest { height: 6.6cqw; width: auto; display: block; }
+.fc-pharos { width: 18.84cqw; height: 4.88cqw; position: relative; overflow: hidden; flex: none; display: block; }
+.fc-pharos img { position: absolute; left: -2.355cqw; top: -9.395cqw; width: 23.547cqw; height: 23.547cqw; max-width: none; display: block; }
+.fc-chips svg:first-child { width: 8.84cqw; height: auto; display: block; }
+.fc-chips svg:last-child { width: 5.12cqw; height: auto; display: block; }
+.fc-title { display: flex; flex-direction: column; font-size: 6.98cqw; line-height: 1.04; font-weight: 700; letter-spacing: -0.02em; }
+.fc-title .lime { font-weight: 300; color: #A2CC3E; }
+.fc-foot { display: flex; flex-direction: column; gap: 1.4cqw; }
+.fc-wallet { font-size: 3.26cqw; line-height: 1.2; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.fc-meta { display: flex; gap: 3.26cqw; }
+.fc-meta div { display: flex; flex-direction: column; gap: 0.2cqw; }
+.fc-meta span { font-size: 1.86cqw; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #9AA39A; }
+.fc-meta b { font-size: 2.33cqw; font-weight: 600; }
+@media (min-width: 881px) {
+  .hero { align-items: stretch; }
+  .hero-top { flex-direction: row; justify-content: space-between; gap: 48px; }
+  .hero-text { align-items: flex-start; text-align: left; flex: 1 1 0; }
+  .hero-text .chips { justify-content: flex-start; }
+  .hero-text h1 { font-size: clamp(34px, 4.2vw, 48px); }
+  .fuelcard-wrap { width: min(46%, 500px); }
+  .tiles, .notice { max-width: none; }
+}
+
+/* cards */
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+.card { position: relative; border: 1px solid var(--line); background: linear-gradient(var(--card-top), var(--card-bottom)); padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card::before { content: ""; position: absolute; inset: -6px; pointer-events: none;
+  background:
+    linear-gradient(var(--bracket), var(--bracket)) left top / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) left top / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right top / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) right top / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) left bottom / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) left bottom / 1px 10px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) right bottom / 10px 1px no-repeat, linear-gradient(var(--bracket), var(--bracket)) right bottom / 1px 10px no-repeat; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+h2 { font-size: 18px; font-weight: 500; line-height: 1.35; letter-spacing: -0.025em; }
+.step-n { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--green-bright); }
+.small { font-size: 13px; line-height: 1.55; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row.fill > .btn { flex: 1 1 150px; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.kv > div { border: 1px solid var(--line); background: var(--surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kv .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.btn { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; line-height: 20px; padding: 10px 16px; border-radius: 3px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.btn.primary { border-color: var(--btn-bg); background: var(--btn-bg); color: var(--green-ink); box-shadow: 0 10px 30px var(--green-glow); }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.field { border: 1px solid var(--line); background: var(--input-bg); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12.5px; color: var(--text-muted); }
+.field .line { display: flex; align-items: baseline; gap: 10px; }
+.field input { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--text); font: 500 26px/1.3 var(--sans); padding: 0; font-variant-numeric: tabular-nums; }
+.field .unit { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--mono); background: var(--input-bg); color: var(--text); border: 1px solid var(--line); padding: 9px 10px; }
+.tiers { display: flex; flex-direction: column; border: 1px solid var(--line); }
+.tier { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tier + .tier { border-top: 1px solid var(--line); }
+.tier.on { color: var(--text); background: var(--surface-2); }
+.tier.on::after { content: "Your tier"; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--green-bright); }
+.meter { display: flex; gap: 3px; height: 22px; }
+.meter i { flex: 1 1 0; min-width: 2px; background: var(--surface-2); border: 1px solid var(--line); }
+.meter i.full { background: var(--green-bright); border-color: var(--green-bright); }
+.meter i.bonus { background: var(--amber); border-color: var(--amber); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.choice { display: flex; align-items: flex-start; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 12px 14px; cursor: pointer; font-size: 14px; min-width: 0; }
+.choice > span:first-child { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.choice b { font-weight: 600; }
+.choice small { font-size: 12.5px; color: var(--text-muted); }
+.choice .radio { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 1px solid var(--line-strong); }
+.choice[aria-pressed="true"] { border-color: var(--green-bright); background: var(--surface-2); }
+.choice[aria-pressed="true"] .radio { border-color: var(--green-bright); background: var(--green-bright); }
+.result { border: 1px solid var(--line); border-left: 2px solid var(--green-bright); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.result.no { border-left-color: var(--red); } .result.warn { border-left-color: var(--amber); }
+.result .big { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.confirm { border: 1px solid color-mix(in srgb, var(--red) 55%, transparent); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.5; }
+.log li { padding: 8px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.log li:first-child { border-top: 0; padding-top: 0; }
+.log li span:first-child { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.site-foot { background: var(--footer-bg); color: var(--footer-fg); font-size: 12.5px; line-height: 1.6; padding-block: 22px; overflow-wrap: anywhere; }
+@media (max-width: 880px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .brand img { height: 32px; }
+  .slash { display: none; } .tabs { margin-left: 0; width: 100%; }
+  .tiles { grid-template-columns: minmax(0, 1fr); }
+  .tile { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+  .card { padding: 16px; } .ink { padding-block: 28px 44px; }
+}
+@media (prefers-reduced-motion: no-preference) { .btn, .choice, .tab { transition: border-color .15s, background-color .15s; } }
+</style>
+
+<header class="site-head">
+  <div class="inner">
+    <div class="brand">
+      <img class="on-black" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjRjJGNkVFIiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiNBMkNDM0UiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
+      <img class="on-white" alt="Forest Staking" width="168" height="38" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjMEIwRjA4IiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiM1ODhCM0MiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
+    </div>
+    <span class="slash">// Hollow · the fuel card for Pharos</span>
+    <div class="tabs" role="group" aria-label="Mode">
+      <button class="tab" id="mode-sim" type="button" aria-pressed="true">Simulation</button>
+      <button class="tab" id="mode-live" type="button" aria-pressed="false">Live testnet</button>
+      <button class="icon-btn" id="b-theme" type="button" aria-label="Switch to light theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="ink">
+  <div class="inner">
+    <section class="hero">
+      <div class="hero-top">
+      <div class="hero-text">
+      <div class="chips">
+        <span class="chip">// Hollow</span>
+        <span class="chip amber dot" id="state-chip">Simulation</span>
+      </div>
+      <h1>The fuel card for Pharos. <span class="dim">Stake with Forest, we cover your gas.</span></h1>
+      <p class="lede">Stake with Forest Staking and your Pharos transaction fees go on our card, up to an allowance that tops up every epoch. Hollow is the policy behind it. Walk through it here and see who paid for each transaction.</p>
+      </div>
+      <div class="fuelcard-wrap">
+        <div class="fuelcard" role="img" aria-label="A fuel card for Pharos carrying the Forest Staking and Pharos logos. It shows your wallet, is valid while you are staked, and tops up every epoch.">
+          <div class="fc-row" aria-hidden="true">
+            <img class="fc-forest" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjczLjM3IDEyODMuMDciIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRm9yZXN0IFN0YWtpbmciPgo8dGl0bGU+Rm9yZXN0IFN0YWtpbmc8L3RpdGxlPgo8ZyBpZD0ibWFyayIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjIuMzkgMTI5LjU0KSBzY2FsZSgxLjAwMDAwKSI+CjxwYXRoIGlkPSJyaW5nLWxlZnQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik03OS4xNSAyNjAuNzEgTDc3Ljk1IDI2MS40MCBMNzcuOTUgNzYyLjYwIEw3OS4xNSA3NjMuMjkgTDE2MC4yMSA3MTYuNDkgTDE1OS4wMSA3MTUuODAgTDE1OS4wMSAzMDguMjAgTDE2MC4yMSAzMDcuNTFaIi8+CjxwYXRoIGlkPSJyaW5nLXRvcC1sZWZ0IiBmaWxsPSIjN0NBQjQxIiBkPSJNNTEzLjIwIDExLjQ5IEw1MTIgMTAuODAgTDc3Ljk1IDI2MS40MCBMMTU5LjAxIDMwOC4yMCBMNTEyIDEwNC40MCBMNTEzLjIwIDEwNS4wOVoiLz4KPHBhdGggaWQ9InJpbmctdG9wLXJpZ2h0IiBmaWxsPSIjOEVCQTNFIiBkPSJNNTEyIDEwLjgwIEw1MTIgMTA0LjQwIEw4NjQuOTkgMzA4LjIwIEw4NjQuOTkgMzA5LjU5IEw5NDYuMDUgMjYyLjc5IEw5NDYuMDUgMjYxLjQwWiIvPgo8cGF0aCBpZD0icmluZy1yaWdodCIgZmlsbD0iIzlFQ0IzRCIgZD0iTTk0Ni4wNSAyNjEuNDAgTDg2NC45OSAzMDguMjAgTDg2NC45OSA3MTUuODAgTDg2My43OSA3MTYuNDkgTDk0NC44NSA3NjMuMjkgTDk0Ni4wNSA3NjIuNjBaIi8+CjxwYXRoIGlkPSJyaW5nLWJvdHRvbS1yaWdodCIgZmlsbD0iI0IxRDI0NSIgZD0iTTk0Ni4wNSA3NjIuNjAgTDg2NC45OSA3MTUuODAgTDYwMS42NSA4NjcuODQgTDYwMS42NSA5NjEuNDRaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtbGVmdCIgZmlsbD0iIzU4OEIzQyIgZD0iTTUxMiAyMTYuNzAgTDI4MS4zOCAzNDkuODUgTDM2NS4zMCAzOTguMzAgTDUxMiAzMTMuNjAgTDUxMy4yMCAzMTQuMjkgTDUxMy4yMCAyMTcuMzlaIi8+CjxwYXRoIGlkPSJ0cmVlLTEtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgMjE2LjcwIEw3NDIuNjIgMzQ5Ljg1IEw2NTguNzAgMzk4LjMwIEw1MTIgMzEzLjYwWiIvPgo8cGF0aCBpZD0idHJlZS0yLWxlZnQiIGZpbGw9IiM1ODhCM0MiIGQ9Ik01MTIgMzU5LjEwIEwyNDAuODkgNTE1LjYyIEwzMzkuNzAgNTcyLjY3IEw1MTIgNDczLjIwIEw1MTMuMjAgNDczLjg5IEw1MTMuMjAgMzU5Ljc5WiIvPgo8cGF0aCBpZD0idHJlZS0yLXJpZ2h0IiBmaWxsPSIjNkI5QzQwIiBkPSJNNTEyIDM1OS4xMCBMNzgzLjExIDUxNS42MiBMNjg0LjMwIDU3Mi42NyBMNTEyIDQ3My4yMFoiLz4KPHBhdGggaWQ9InRyZWUtMy1sZWZ0IiBmaWxsPSIjNTg4QjNDIiBkPSJNMjE0LjU2IDY5Mi45MiBMMzIzLjM0IDc1NS43MiBMNDY0LjY1IDY3NC4xNCBMNDY0LjY1IDg5Mi4yNiBMMTU5LjAxIDcxNS44MCBMNzcuOTUgNzYyLjYwIEw1MTIgMTAxMy4yMCBMNTEzLjIwIDEwMTIuNTEgTDUxMy4yMCA1MjEuODkgTDUxMiA1MjEuMjBaIi8+CjxwYXRoIGlkPSJ0cmVlLTMtcmlnaHQiIGZpbGw9IiM2QjlDNDAiIGQ9Ik01MTIgNTIxLjIwIEw4MDkuNDQgNjkyLjkyIEw3MDAuNjYgNzU1LjcyIEw1NTkuMzUgNjc0LjE0IEw1NTkuMzUgOTg1Ljg2IEw1MTIgMTAxMy4yMFoiLz4KPC9nPgo8cGF0aCBpZD0iZm9yZXN0IiBmaWxsPSIjRjJGNkVFIiBkPSJNMTMzOS4yMyA4NzEuNjNIMTQzMy40M1Y2OTQuOTdIMTYyMS41MlY2MTguMDZIMTQzMy40M1Y0ODkuNThIMTY0MS45VjQxMS40NUgxMzM5LjIzWk0xODQ0LjUgODc4LjQyQzE5NDguMjcgODc4LjQyIDIwMTMuNDQgODA2Ljc3IDIwMTMuNDQgNzAwLjUzQzIwMTMuNDQgNTkzLjY3IDE5NDguMjcgNTIyLjAxIDE4NDQuNSA1MjIuMDFDMTc0MC40MiA1MjIuMDEgMTY3NS41NiA1OTMuNjcgMTY3NS41NiA3MDAuNTNDMTY3NS41NiA4MDYuNzcgMTc0MC40MiA4NzguNDIgMTg0NC41IDg3OC40MlpNMTg0NC41IDgwNS41M0MxNzk1LjA5IDgwNS41MyAxNzcwLjA3IDc2MC40NCAxNzcwLjA3IDcwMC4yMkMxNzcwLjA3IDYzOS4wNyAxNzk1LjA5IDU5NC45IDE4NDQuNSA1OTQuOUMxODkzLjkyIDU5NC45IDE5MTkuMjQgNjM5LjM3IDE5MTkuMjQgNzAwLjIyQzE5MTkuMjQgNzYwLjQ0IDE4OTMuOTIgODA1LjUzIDE4NDQuNSA4MDUuNTNaTTIwNzcuOTkgODcxLjYzSDIxNzAuNjRWNjc1LjJDMjE3MC42NCA2MzIuMjcgMjIwMS44NCA2MDIuOTMgMjI0NC40NiA2MDIuOTNDMjI1OC4wNSA2MDIuOTMgMjI3Ni4yNyA2MDUuMDkgMjI4NC42MSA2MDcuNTZWNTI0Ljc5QzIyNzYuMjcgNTIyLjk0IDIyNjQuMjIgNTIxLjcgMjI1NC42NSA1MjEuN0MyMjE1LjczIDUyMS43IDIxODMuOTIgNTQzLjk0IDIxNzEuMjYgNTg2LjU2SDIxNjcuNTVWNTI2LjM0SDIwNzcuOTlaTTI0NzYuMDkgODc4LjQyQzI1NTYuMzkgODc4LjQyIDI2MTEuMzYgODQxLjA1IDI2MjguMzUgNzgzLjZMMjU0NC4zNCA3NjcuODVDMjUzNC40NiA3OTQuNDEgMjUxMC4wNiA4MDguNjIgMjQ3Ny42MyA4MDguNjJDMjQzMSA4MDguNjIgMjM5OS41IDc3OS41OSAyMzk3LjMzIDcyMy4wN0gyNjMzLjZWNjk3LjEzQzI2MzMuNiA1NzkuMTUgMjU2MS42NCA1MjIuMDEgMjQ3MS40NiA1MjIuMDFDMjM3MC40NyA1MjIuMDEgMjMwNS42MSA1OTQuMjggMjMwNS42MSA3MDAuODNDMjMwNS42MSA4MDkuODYgMjM3MC40NyA4NzguNDIgMjQ3Ni4wOSA4NzguNDJaTTIzOTcuOTUgNjY1LjAxQzI0MDEuNjYgNjIyLjM5IDI0MjguMjIgNTkxLjgxIDI0NzIuMzggNTkxLjgxQzI1MTUuMzEgNTkxLjgxIDI1MzkuNzEgNjE5LjkyIDI1NDQuMzQgNjY1LjAxWk0yODM0LjA0IDg3OC40MkMyOTI0LjUzIDg3OC40MiAyOTg4LjQ2IDgzMy4wMiAyOTg4LjQ2IDc2NS4wN0MyOTg4LjQ2IDcxNS45NyAyOTU2LjM0IDY4NS4zOSAyODg5LjYzIDY3MS44TDI4MjcuNTYgNjU5LjQ1QzI3OTQuODIgNjUyLjY1IDI3ODMuMDggNjQwLjYxIDI3ODMuMDggNjIzLjMxQzI3ODMuMDggNjAyLjYyIDI4MDYuNTUgNTg4LjQxIDI4MzYuODIgNTg4LjQxQzI4NzAuNDggNTg4LjQxIDI4ODkuOTQgNjA1LjA5IDI4OTcuMzUgNjI4LjU2TDI5NzkuNTEgNjE0LjA1QzI5NjYuNTQgNTU3Ljg0IDI5MTcuNDMgNTIyLjAxIDI4MzUuNTkgNTIyLjAxQzI3NDguMTggNTIyLjAxIDI2OTAuNDMgNTYyLjc4IDI2OTAuNDMgNjI5LjE4QzI2OTAuNDMgNjgwLjc2IDI3MjMuMTcgNzEzLjUgMjc4OS44OCA3MjcuMDlMMjg0OS40OCA3MzkuNDRDMjg3OS43NSA3NDUuNjIgMjg5My45NiA3NTYuNzQgMjg5My45NiA3NzQuOTZDMjg5My45NiA3OTUuNjUgMjg3Mi4wMyA4MTAuNDcgMjgzNi44MiA4MTAuNDdDMjc5OC44MyA4MTAuNDcgMjc3Ni42IDc5NC43MiAyNzY3LjY0IDc2Mi4yOUwyNjgxLjQ3IDc3Ny4xMkMyNjkzLjUyIDg0MS4zNiAyNzUwLjY1IDg3OC40MiAyODM0LjA0IDg3OC40MlpNMzIyMi41NyA1MjYuMzRIMzE1OC4wMlY0NDQuMThIMzA2NS4zN1Y1MjYuMzRIMzAxNy44VjU5Ny4wNkgzMDY1LjM3Vjc3OC42NkMzMDY1LjM3IDg0MS45OCAzMTAzLjA1IDg3Ni41NyAzMTcyLjIzIDg3Ni41N0MzMTkwLjc2IDg3Ni41NyAzMjExLjQ1IDg3NC40MSAzMjMyLjE0IDg2OC4yM0wzMjE4Ljg2IDc5OC43NEMzMjEyLjA3IDgwMC41OSAzMTk2LjYzIDgwMi43NSAzMTg5LjUyIDgwMi43NUMzMTY2Ljk4IDgwMi43NSAzMTU4LjAyIDc5Mi41NiAzMTU4LjAyIDc3MC42M1Y1OTcuMDZIMzIyMi41N1oiLz4KPHBhdGggaWQ9InN0YWtpbmciIGZpbGw9IiNBMkNDM0UiIGQ9Ik0zNTkyLjI2IDg3OS4zNUMzNjkyLjMyIDg3OS4zNSAzNzUyLjU1IDgyMy40NSAzNzUyLjU1IDc0OS4wMUMzNzUyLjU1IDY3My4wNCAzNjg2LjQ1IDY0Mi40NiAzNjI3LjE2IDYyNS40OEwzNTc4Ljk4IDYxMS41OEMzNTM0LjUgNTk4LjYxIDM0ODguMTcgNTc2LjY4IDM0ODguMTcgNTI5LjEyQzM0ODguMTcgNDgwLjAxIDM1MzIuMDMgNDQ0LjQ5IDM1OTUuMDQgNDQ0LjQ5QzM2NTUuMjYgNDQ0LjQ5IDM2OTguMTkgNDc2LjMgMzcwMy40NCA1MjcuMjZIMzc0Ni4zN0MzNzQyLjk3IDQ1Ny4xNiAzNjgzLjA2IDQwNC45NiAzNTk2LjI3IDQwNC45NkMzNTEwLjcyIDQwNC45NiAzNDQ1LjI1IDQ1Ni4yMyAzNDQ1LjI1IDUzMC45N0MzNDQ1LjI1IDU4OS4zNCAzNDg2LjAxIDYyNy4wMiAzNTU5LjUyIDY0OC42NEwzNjEzLjg3IDY2NC4zOUMzNjcxLjYzIDY4MS4zOCAzNzA5LjYyIDcwMi4zOCAzNzA5LjYyIDc0OC40QzM3MDkuNjIgODAzLjA2IDM2NjAuNTEgODM5LjUxIDM1OTIuMjYgODM5LjUxQzM1MzEuMSA4MzkuNTEgMzQ4Mi42MiA4MTAuMTcgMzQ3Ny45OCA3NTUuMTlIMzQzMy4yQzM0MzguMTQgODI5LjMxIDM0OTguMDYgODc5LjM1IDM1OTIuMjYgODc5LjM1Wk0zOTYyLjI1IDUyNi4zNEgzODkxLjIyVjQ0NC4xOEgzODQ5LjIxVjUyNi4zNEgzNzk3Ljk1VjU2Mi43OEgzODQ5LjIxVjc5Mi44N0MzODQ5LjIxIDg0Ni42MSAzODgyLjI2IDg3OC43MyAzOTM3LjI0IDg3NS4wMkMzOTQ4LjA0IDg3NC43MSAzOTU5Ljc4IDg3Mi44NiAzOTY4Ljc0IDg3MC4wOEwzOTYwLjA5IDgzMy45NUMzOTUyLjY4IDgzNS40OSAzOTQzLjQxIDgzNy4wMyAzOTM3LjU0IDgzNy4zNEMzOTA2LjA0IDg0MC40MyAzODkxLjIyIDgyNC4zNyAzODkxLjIyIDc5MC4wOVY1NjIuNzhIMzk2Mi4yNVpNNDEyOS4wMyA4NzkuMzVDNDE4NS4yNCA4NzkuMzUgNDIyMC43NSA4NDguNzcgNDIzNS44OSA4MTYuOTZINDIzOC45OFY4NzEuNjNINDI4MC4wNVY2MzcuMjFDNDI4MC4wNSA1NDUuNzkgNDIxMC41NiA1MjEuNyA0MTU2LjUyIDUyMS43QzQxMDIuNzggNTIxLjcgNDA0OC40MiA1NDMuNjMgNDAyNS4yNiA1OTkuNTNMNDA2NS40MSA2MTMuMTJDNDA3Ny40NSA1ODQuNCA0MTA4LjAzIDU1OS4wNyA0MTU3LjQ0IDU1OS4wN0M0MjA5LjAyIDU1OS4wNyA0MjM4LjM2IDU4Ny4xOCA0MjM4LjM2IDYzMy41MVY2NDEuNTRDNDIzOC4zNiA2NjcuNzkgNDIwNS4zMSA2NjguNDEgNDE0OC4xOCA2NzUuMkM0MDcwLjM1IDY4NC43NyA0MDE1LjM3IDcwNi43IDQwMTUuMzcgNzc0Ljk2QzQwMTUuMzcgODQxLjk4IDQwNjYuMzMgODc5LjM1IDQxMjkuMDMgODc5LjM1Wk00MTM1LjIgODQxLjk4QzQwOTAuNDIgODQxLjk4IDQwNTcuMzggODE4LjIgNDA1Ny4zOCA3NzYuODFDNDA1Ny4zOCA3MzYuMDQgNDA5MC43MyA3MTguMTMgNDE0OC40OSA3MTEuMDNDNDE3NS45NyA3MDcuNjMgNDIyNi4zMSA3MDEuNDUgNDIzOC4zNiA2OTAuMDJWNzM5LjEzQzQyMzguMzYgNzk1LjM0IDQxOTcuOSA4NDEuOTggNDEzNS4yIDg0MS45OFpNNDM4NS42OCA4NzEuNjNINDQyNy42OFY3MzkuMTNMNDQ2Ni45IDcwMi4wN0w0NjAwLjMzIDg3MS42M0g0NjU0LjA2TDQ0OTguNDEgNjc0Ljg5TDQ2NDUuMTEgNTI2LjM0SDQ1OTIuM0w0NDMyLjYyIDY4OC4xN0g0NDI3LjY4VjQxMS40NUg0Mzg1LjY4Wk00NzE5Ljg1IDg3MS42M0g0NzYxLjg1VjUyNi4zNEg0NzE5Ljg1Wk00NzQwLjg1IDQ2Mi40MUM0NzU3Ljg0IDQ2Mi40MSA0NzcxLjczIDQ0OS40MyA0NzcxLjczIDQzMy4wN0M0NzcxLjczIDQxNi43IDQ3NTcuODQgNDAzLjczIDQ3NDAuODUgNDAzLjczQzQ3MjQuMTcgNDAzLjczIDQ3MTAuMjcgNDE2LjcgNDcxMC4yNyA0MzMuMDdDNDcxMC4yNyA0NDkuNDMgNDcyNC4xNyA0NjIuNDEgNDc0MC44NSA0NjIuNDFaTTQ5MDkuNDggNjU2LjM2QzQ5MDkuNDggNTk3LjA2IDQ5NTAuMjUgNTYwIDUwMDQuOTEgNTYwQzUwNTguMDMgNTYwIDUwOTIuMzIgNTk0LjkgNTA5Mi4zMiA2NTEuNDJWODcxLjYzSDUxMzQuMDFWNjQ4LjMzQzUxMzQuMDEgNTY2LjQ5IDUwODYuMTQgNTIxLjcgNTAxNi4wMyA1MjEuN0M0OTY4Ljc4IDUyMS43IDQ5MjkuMjUgNTQyLjA5IDQ5MDguMjQgNTg5Ljk2TDQ5MDcuOTMgNTI2LjM0SDQ4NjcuNDhWODcxLjYzSDQ5MDkuNDhaTTUzNzEuODIgMTAwOC4xM0M1NDU0LjU5IDEwMDguMTMgNTUxNS4xMiA5NjcuOTkgNTUxNS4xMiA4NzkuOTZWNTI2LjM0SDU0NzQuMzZWNTkyLjc0SDU0NzAuMDNDNTQ1Ni4xMyA1NjEuMjQgNTQyNy4xIDUyMS43IDUzNjQuMSA1MjEuN0M1Mjc5LjQ4IDUyMS43IDUyMjEuNzIgNTkzLjA1IDUyMjEuNzIgNjk4LjM2QzUyMjEuNzIgODA0LjMgNTI4MS4wMiA4NjcuOTIgNTM2My4xNyA4NjcuOTJDNTQyNC42MyA4NjcuOTIgNTQ1NS4yMSA4MzMuMDIgNTQ2OS4xMSA4MDAuNTlINTQ3My4xMlY4NzguMTFDNTQ3My4xMiA5NDEuNzMgNTQzMi42NiA5NzEuMDcgNTM3MS44MiA5NzEuMDdDNTMxNC4wNyA5NzEuMDcgNTI4NS45NiA5NDMuOSA1MjcxLjE0IDkxNy4wM0w1MjM2LjU1IDkzOC4wM0M1MjU2LjYyIDk3OC43OSA1MzAxLjQgMTAwOC4xMyA1MzcxLjgyIDEwMDguMTNaTTUzNjkuMzUgODMwLjI0QzUzMDIuMDIgODMwLjI0IDUyNjQuMDMgNzc1Ljg4IDUyNjQuMDMgNjk3LjQ0QzUyNjQuMDMgNjIwLjUzIDUzMDEuMDkgNTU5LjY5IDUzNjkuMzUgNTU5LjY5QzU0MzYuMzcgNTU5LjY5IDU0NzMuNzQgNjE3LjQ1IDU0NzMuNzQgNjk3LjQ0QzU0NzMuNzQgNzc5LjkgNTQzNS4xMyA4MzAuMjQgNTM2OS4zNSA4MzAuMjRaIi8+Cjwvc3ZnPgo=">
+            <span class="fc-pharos"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzUwIiBoZWlnaHQ9IjM1MCIgdmlld0JveD0iMCAwIDM1MCAzNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMjMuNjM4IDE2OS41MDFDMTIzLjYzOCAxNzUuODgzIDExOC41NzYgMTgwLjk0OSAxMTIuMDAzIDE4MC45NDlIMTA2LjAxNVYxOTIuMTQ1SDk5LjI3ODhWMTU4LjA1N0gxMTEuOTg4QzExOC41NjUgMTU4LjA1NyAxMjMuNjM4IDE2My4xMiAxMjMuNjM4IDE2OS41MDFaTTExNi45NyAxNjkuNTAxQzExNi45NyAxNjYuNTMgMTE0Ljg3NCAxNjQuMzM5IDExMi4wMDYgMTY0LjMzOUgxMDYuMDE4VjE3NC42NzRIMTEyLjAwNkMxMTQuODc4IDE3NC42NzQgMTE2Ljk3IDE3Mi40MzMgMTE2Ljk3IDE2OS41MTJWMTY5LjUwMVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xNTkuODEgMTU4LjA1N1YxOTIuMTQ1SDE1My4xNDFWMTc4LjAyOEgxNDAuNDg1VjE5Mi4xNDVIMTMzLjc0OVYxNTguMDU3SDE0MC40ODVWMTcxLjU5M0gxNTMuMTQxVjE1OC4wNTdIMTU5LjgxWiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTE5MS42NzIgMTg2LjAxOEgxNzguMDg2TDE3Ni4wNDEgMTkyLjE1MUgxNjguNzg3TDE4MC43MTcgMTU4LjA2NEgxODkuMDQxTDIwMS4wMiAxOTIuMTUxSDE5My43MjRMMTkxLjY3MiAxODYuMDE4Wk0xODkuNTgzIDE3OS43MzZMMTg0LjkwNyAxNjUuODFMMTgwLjI1MiAxNzkuNzI5TDE4OS41ODMgMTc5LjczNloiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yMjEuODMxIDE4MC4zMTRIMjE2LjcxOVYxOTIuMTQ1SDIwOS45ODJWMTU4LjA1N0gyMjMuNjIxQzIyNS4xMDggMTU4LjA1MyAyMjYuNTgyIDE1OC4zNDEgMjI3Ljk1NyAxNTguOTA3QzIyOS4zMzMgMTU5LjQ3MyAyMzAuNTgzIDE2MC4zMDQgMjMxLjYzNyAxNjEuMzUzQzIzMi42OTEgMTYyLjQwMyAyMzMuNTI4IDE2My42NSAyMzQuMDk4IDE2NS4wMjNDMjM0LjY3IDE2Ni4zOTYgMjM0Ljk2NCAxNjcuODY5IDIzNC45NjYgMTY5LjM1NkMyMzQuOTY2IDE3My42NDIgMjMyLjI4NiAxNzcuNDg1IDIyOC4zOTMgMTc5LjI4M0wyMzUuOTM3IDE5Mi4xMzhIMjI4LjY4N0wyMjEuODMxIDE4MC4zMTRaTTIxNi43MTkgMTc0LjQxOUgyMjMuNjM1QzIyNi4xNjcgMTc0LjQxOSAyMjguMjQ0IDE3Mi4xNzggMjI4LjI0NCAxNjkuMzU2QzIyOC4yNDQgMTY2LjUzNCAyMjYuMTQ5IDE2NC4zMzkgMjIzLjYzNSAxNjQuMzM5SDIxNi43MTlWMTc0LjQxOVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yNDQuOTI4IDE3NS4xMDNDMjQ0LjkwMiAxNzIuNzcyIDI0NS4zNDEgMTcwLjQ1OSAyNDYuMjIgMTY4LjNDMjQ3LjA5OCAxNjYuMTQxIDI0OC4zOTkgMTY0LjE3OCAyNTAuMDQ1IDE2Mi41MjhDMjUxLjY5MSAxNjAuODc3IDI1My42NDkgMTU5LjU3MSAyNTUuODA2IDE1OC42ODdDMjU3Ljk2MyAxNTcuODAyIDI2MC4yNzQgMTU3LjM1NyAyNjIuNjA1IDE1Ny4zNzZDMjY0LjkzOSAxNTcuMzU2IDI2Ny4yNTIgMTU3LjgwMSAyNjkuNDEyIDE1OC42ODRDMjcxLjU3MiAxNTkuNTY4IDI3My41MzUgMTYwLjg3MyAyNzUuMTg0IDE2Mi41MjNDMjc2LjgzNSAxNjQuMTczIDI3OC4xMzkgMTY2LjEzNSAyNzkuMDIzIDE2OC4yOTVDMjc5LjkwNyAxNzAuNDU1IDI4MC4zNTEgMTcyLjc2OSAyODAuMzMxIDE3NS4xMDNDMjgwLjM1MiAxNzcuNDM2IDI3OS45MDggMTc5Ljc1MSAyNzkuMDI0IDE4MS45MUMyNzguMTQxIDE4NC4wNzEgMjc2LjgzNiAxODYuMDMzIDI3NS4xODYgMTg3LjY4M0MyNzMuNTM2IDE4OS4zMzQgMjcxLjU3MyAxOTAuNjM4IDI2OS40MTMgMTkxLjUyMkMyNjcuMjUzIDE5Mi40MDUgMjY0LjkzOSAxOTIuODUgMjYyLjYwNSAxOTIuODI5QzI2MC4yNzUgMTkyLjg0NCAyNTcuOTY2IDE5Mi4zOTUgMjU1LjgxMSAxOTEuNTA5QzI1My42NTYgMTkwLjYyMyAyNTEuNjk5IDE4OS4zMTcgMjUwLjA1NCAxODcuNjY4QzI0OC40MDkgMTg2LjAxOCAyNDcuMTA5IDE4NC4wNTcgMjQ2LjIyOSAxODEuOUMyNDUuMzQ5IDE3OS43NDMgMjQ0LjkwNyAxNzcuNDMyIDI0NC45MjggMTc1LjEwM1pNMjczLjYwOSAxNzUuMTAzQzI3My42MDkgMTY4LjUzIDI2OC43ODggMTYzLjkwNyAyNjIuNjE5IDE2My45MDdDMjU2LjQ1IDE2My45MDcgMjUxLjYxMSAxNjguNTE2IDI1MS42MTEgMTc1LjEwM0MyNTEuNjExIDE4MS42OSAyNTYuNDMzIDE4Ni4yNTYgMjYyLjYxOSAxODYuMjU2QzI2OC44MDYgMTg2LjI1NiAyNzMuNjA5IDE4MS42MzMgMjczLjYwOSAxNzUuMTAzWiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTI4OS4yMzcgMTg0LjQwMkwyOTQuOTg3IDE4MS4wNDVDMjk2LjIwMyAxODQuMjA3IDI5OC41ODUgMTg2LjI1MyAzMDIuODIyIDE4Ni4yNTNDMzA3LjA1OCAxODYuMjUzIDMwOC4yNzggMTg0LjU0NyAzMDguMjc4IDE4Mi42NTFDMzA4LjI3OCAxODAuMTE2IDMwNS45OTEgMTc5LjE0NCAzMDAuOTI1IDE3Ny42ODdDMjk1LjcxNyAxNzYuMTc3IDI5MC42NDQgMTczLjk4MyAyOTAuNjQ0IDE2Ny41MTJDMjkwLjY0NCAxNjEuMDQyIDI5NS45OTcgMTU3LjM4IDMwMS44NDMgMTU3LjM4QzMwNy42OSAxNTcuMzggMzExLjcyNCAxNjAuMjUyIDMxNC4wMTggMTY1LjAyN0wzMDguMzcgMTY4LjI5MkMzMDcuMTUxIDE2NS43MTUgMzA1LjMwNCAxNjMuOTEgMzAxLjg0NyAxNjMuOTFDMjk5LjAxMSAxNjMuOTEgMjk3LjM2OSAxNjUuMzcxIDI5Ny4zNjkgMTY3LjMyMUMyOTcuMzY5IDE2OS40MTYgMjk4LjY4NSAxNzAuNTMzIDMwMy44NDcgMTcyLjA4OUMzMDkuMjUzIDE3My43OTUgMzE1IDE3NS41OTUgMzE1IDE4Mi41NThDMzE1IDE4OC45NCAzMDkuODg4IDE5Mi44NCAzMDIuNjM0IDE5Mi44NEMyOTUuMzgxIDE5Mi44NCAyOTEuMDk0IDE4OS40ODIgMjg5LjI0NCAxODQuNDJMMjg5LjIzNyAxODQuNDAyWiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTcwLjUzNCAxNTYuODA5TDU0LjEwMTkgMTQ5LjM2NEw0Mi45MjM2IDE1MS45NTlWMTUyLjcxNEw1Ny4wMjY1IDE2MC4xOThMNzAuNTM0IDE1Ni44MDlaIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMzMyNTVfMTE2NCkiLz4KPHBhdGggZD0iTTc1LjQ5MDIgMTgwLjdMNTUuMTgzMiAxNzEuMzU1TDM4LjY5NDMgMTc1LjgwNFYxNzYuODkzTDU2LjA0MSAxODYuNDRMNzUuNDkwMiAxODAuNzE0VjE4MC43WiIgZmlsbD0idXJsKCNwYWludDFfbGluZWFyXzMzMjU1XzExNjQpIi8+CjxwYXRoIGQ9Ik00Mi45MjM2IDE1Mi43MTFMNTQuMTAxOSAxNTAuMTA1TDY2LjU4ODEgMTQ3LjIwNVYxMzkuNjVMNDIuOTIzNiAxNDQuODYyVjE1Mi43MTFaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNNzAuNTM0MiAxNTYuODA5TDU3LjAyMzEgMTYwLjE5NUwzOC42OTQzIDE2NC44MDNWMTc2Ljg4NUw1NS4xODMyIDE3Mi40NEw3MC41MzQyIDE2OC4yOTlWMTU2LjgwOVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik03NS40OTM5IDE4MC43MThMNTYuMDM3NCAxODYuNDQ0TDM1IDE5Mi42MzRWMjEwLjU1OUw3NS40OTM5IDE5Ny40MTZWMTgwLjcxOFoiIGZpbGw9IndoaXRlIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfMzMyNTVfMTE2NCIgeDE9IjQyLjkyMzYiIHkxPSIxNTQuNzc3IiB4Mj0iNzAuNTM0IiB5Mj0iMTU0Ljc3NyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAuMTciIHN0b3AtY29sb3I9IndoaXRlIi8+CjxzdG9wIG9mZnNldD0iMC44NCIgc3RvcC1jb2xvcj0id2hpdGUiIHN0b3Atb3BhY2l0eT0iMCIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MV9saW5lYXJfMzMyNTVfMTE2NCIgeDE9IjM4LjY5NDMiIHkxPSIxNzguOTAzIiB4Mj0iNzUuNDkwMiIgeTI9IjE3OC45MDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjE3IiBzdG9wLWNvbG9yPSJ3aGl0ZSIvPgo8c3RvcCBvZmZzZXQ9IjAuODQiIHN0b3AtY29sb3I9IndoaXRlIiBzdG9wLW9wYWNpdHk9IjAiLz4KPC9saW5lYXJHcmFkaWVudD4KPC9kZWZzPgo8L3N2Zz4K"></span>
+          </div>
+          <div class="fc-row fc-chips" aria-hidden="true">
+            <svg viewBox="0 0 76 56" fill="none"><rect x="1" y="1" width="74" height="54" rx="10" fill="#C8CFC4" stroke="#9AA39A" stroke-width="2"/><path d="M1 20h24M1 36h24M51 20h24M51 36h24M25 1v54M51 1v54" stroke="#6F776D" stroke-width="2"/></svg>
+            <svg viewBox="0 0 44 56" fill="none" stroke="#F2F6EE" stroke-width="4" stroke-linecap="round"><path d="M6 18c5 6 5 14 0 20"/><path d="M17 11c8 10 8 24 0 34"/><path d="M28 4c11 14 11 34 0 48"/></svg>
+          </div>
+          <div class="fc-title" aria-hidden="true"><span>Fuel card</span><span class="lime">for Pharos</span></div>
+          <div class="fc-foot" aria-hidden="true">
+            <div class="fc-wallet" id="fc-wallet">0x&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;</div>
+            <div class="fc-meta"><div><span>Cardholder</span><b>Your wallet</b></div><div><span>Valid</span><b id="fc-valid">Stake to activate</b></div><div><span>Tops up</span><b>Every epoch</b></div></div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div class="tiles" aria-live="polite">
+        <div class="tile"><span class="label">Free transactions</span><span class="v" id="t-count">0</span><span class="u">sponsored so far</span></div>
+        <div class="tile green"><span class="label">Fees Forest paid</span><span class="v" id="t-hollow">0</span><span class="u" data-unit></span></div>
+        <div class="tile"><span class="label">Fees you paid</span><span class="v" id="t-you">0</span><span class="u" data-unit></span></div>
+      </div>
+      <div class="notice" id="banner"></div>
+    </section>
+
+    <div class="hint" aria-live="polite"><span class="k">NEXT</span><span id="hint">Create a test wallet.</span></div>
+
+    <div class="cols">
+      <div class="col">
+        <section class="card">
+          <div class="card-head"><h2>Your wallet <span class="dim">on Pharos.</span></h2><span class="step-n">01</span></div>
+          <div class="kv">
+            <div><span class="label">Address</span><span class="v hash" id="w-addr">none yet</span></div>
+            <div><span class="label">Balance</span><span class="v" id="w-bal">0</span></div>
+          </div>
+          <div class="row fill">
+            <button class="btn primary" id="b-create" type="button">Create a test wallet</button>
+            <button class="btn" id="b-fund" type="button">Get test funds</button>
+          </div>
+          <p class="small dim" id="w-note"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Stake <span class="dim">with Forest.</span></h2><span class="step-n">02</span></div>
+          <p class="small muted">Your stake sets your tier. A new or higher allowance starts with the next epoch, so stake that arrives and leaves inside one epoch earns nothing.</p>
+          <div class="tiers" id="tiers"></div>
+          <div class="kv">
+            <div><span class="label">Your stake</span><span class="v" id="s-stake">0</span></div>
+            <div><span class="label">Recorded allowance</span><span class="v" id="s-per">0 per epoch</span></div>
+          </div>
+          <div class="field">
+            <label for="i-stake">Amount to stake</label>
+            <div class="line"><input id="i-stake" type="text" inputmode="decimal" value="" autocomplete="off"><span class="unit" data-unit></span></div>
+          </div>
+          <div class="row fill">
+            <button class="btn primary" id="b-stake" type="button">Stake</button>
+            <button class="btn" id="b-sync" type="button">Sync my stake</button>
+          </div>
+          <p class="small muted" id="s-note"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Your fuel card <span class="dim">this epoch.</span></h2><span class="step-n">03</span></div>
+          <div class="kv">
+            <div><span class="label">Epoch</span><span class="v" id="a-epoch">1</span></div>
+            <div><span class="label">Left this epoch</span><span class="v" id="a-left">0</span></div>
+            <div><span class="label">One-time bonus</span><span class="v" id="a-bonus">0</span></div>
+          </div>
+          <div class="meter" id="meter" role="img" aria-label="Allowance left"></div>
+          <p class="small muted" id="a-note"></p>
+          <div class="row"><button class="btn" id="b-poke" type="button">Go to the next epoch</button></div>
+          <div class="row">
+            <button class="btn" id="b-voucher" type="button">Get a newcomer voucher</button>
+            <button class="btn" id="b-badvoucher" type="button">Borrow a stranger's voucher</button>
+          </div>
+          <div id="v-live" hidden>
+            <label class="label" for="i-voucher">Voucher from the operator (payerData)</label>
+            <textarea id="i-voucher" spellcheck="false" placeholder="0x…"></textarea>
+          </div>
+          <p class="small dim" id="v-note">A voucher is a signed, one-time credit for a wallet with no stake yet. It pays for the first few transactions, such as the stake itself.</p>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card">
+          <div class="card-head"><h2>Send a transaction <span class="dim">and see who pays.</span></h2><span class="step-n">04</span></div>
+          <div class="choices" id="choices"></div>
+          <div class="row">
+            <span class="label">Sponsor's answer</span>
+            <span class="chip" id="p-pill">no wallet</span>
+          </div>
+          <p class="small muted num" id="p-detail"></p>
+          <div class="row fill"><button class="btn primary" id="b-send" type="button">Send</button></div>
+          <div class="confirm" id="confirm" hidden>
+            <p>The sponsor would decline this. On Pharos a declined transaction still lands, fails, and costs <strong>you</strong> the gas for the attempt.</p>
+            <div class="row">
+              <button class="btn" id="b-force" type="button">Send it anyway</button>
+              <button class="btn" id="b-cancel" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="result" hidden></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Activity <span class="dim">on this page.</span></h2><span class="step-n">05</span></div>
+          <ul class="log" id="log"><li><span>start</span><span>Nothing yet. Create a test wallet to begin.</span></li></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="inner" id="foot"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const GWEI = 10n ** 9n, ETH = 10n ** 18n;
+
+// ---------- theme: dark by default, like Forest's site, with the same toggle ----------
+function setTheme(mode) {
+  if (mode === 'light') document.documentElement.dataset.forest = 'light'; else delete document.documentElement.dataset.forest;
+  $('b-theme').setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+  try { localStorage.setItem('hollow-demo-theme', mode); } catch (_) { /* not remembered */ }
+}
+try { if (localStorage.getItem('hollow-demo-theme') === 'light') setTheme('light'); } catch (_) { /* default dark */ }
+$('b-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.forest === 'light' ? 'dark' : 'light'));
+
+// ---------- formatting ----------
+function fmt(wei, dp = 6) {
+  wei = BigInt(wei); const neg = wei < 0n; if (neg) wei = -wei;
+  const whole = wei / ETH; const frac = (wei % ETH).toString().padStart(18, '0').slice(0, dp).replace(/0+$/, '');
+  const w = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + w + (frac ? '.' + frac : '');
+}
+function parseAmount(text) {
+  const t = String(text).trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,18})?$/.test(t)) return null;
+  const [a, b = ''] = t.split('.');
+  return BigInt(a) * ETH + BigInt(b.padEnd(18, '0'));
+}
+const short = (a) => (a ? a.slice(0, 8) + '…' + a.slice(-6) : 'none yet');
+
+// ---------- what you can send ----------
+const CALLS = [
+  { id: 'run', title: 'Use the app', note: 'An allowed call that succeeds' },
+  { id: 'revert', title: 'Use the app, and it fails', note: 'Allowed, but the app rejects the input' },
+  { id: 'badsel', title: 'Call something not on the list', note: 'A function the sponsor never agreed to pay for' },
+  { id: 'biggas', title: 'Ask for far too much gas', note: 'A gas limit above the cap for this call' },
+];
+const REASONS = {
+  Approved: 'The sponsor will pay',
+  Paused: 'The sponsor is paused',
+  CallNotAllowed: 'That call is not on the sponsor’s list',
+  ValueNotAllowed: 'This call may not carry value',
+  GasLimitTooHigh: 'The gas limit is above the cap',
+  Blocked: 'This wallet is blocked',
+  BadVoucher: 'The voucher is not valid for this wallet',
+  StakeProofStale: 'Your stake record is too old. Sync it.',
+  InsufficientAllowance: 'Not enough allowance left',
+  CircuitBreaker: 'The sponsor’s per-epoch safety cap was reached',
+  WrongChain: 'Wrong network', NotSingleCall: 'Only single calls are sponsored',
+};
+
+// =====================================================================
+// Simulation: the same rules as HollowSponsor.sol, kept in memory.
+// =====================================================================
+function makeSim() {
+  const UNIT = 'test PROS';
+  const price = 10n * GWEI;
+  const G = { run: [62000n, 75000n], revert: [58000n, 75000n], delegate: [71000n, 85000n], decline: 31000n, stake: 46000n, sync: 65000n };
+  const CAP = 300000n, TTL = 6;
+  const tiers = [
+    { minStake: 100n * ETH, perEpoch: 3n * ETH / 1000n },
+    { minStake: 1000n * ETH, perEpoch: 15n * ETH / 1000n },
+    { minStake: 10000n * ETH, perEpoch: 60n * ETH / 1000n },
+  ];
+  const s = { address: null, balance: 0n, stake: 0n, epoch: 1, nonce: 0,
+    pass: { epochLeft: 0n, perEpoch: 0n, bonus: 0n, epoch: 0, synced: 0, voucherUsed: false } };
+  const rolled = () => {
+    const p = { ...s.pass }; const fresh = p.synced !== 0 && s.epoch - p.synced <= TTL;
+    if (p.epoch !== s.epoch) { p.epochLeft = fresh ? p.perEpoch : 0n; p.epoch = s.epoch; }
+    return { p, fresh };
+  };
+  const allowanceFor = (stake) => { let a = 0n; for (const t of tiers) if (stake >= t.minStake) a = t.perEpoch; return a; };
+  const hash = () => '0x' + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+  function evaluate(kind, voucher, value = 0n) {
+    const { p, fresh } = rolled();
+    const allowed = kind === 'run' || kind === 'revert' || kind === 'biggas' || kind === 'delegate';
+    const gasLimit = kind === 'biggas' ? CAP + 1n : (G[kind] || G.run)[1];
+    const out = { decision: 'Approved', gasLimit, reserve: gasLimit * price, pass: p };
+    if (!allowed) return { ...out, decision: 'CallNotAllowed' };
+    if (value !== 0n && kind !== 'delegate') return { ...out, decision: 'ValueNotAllowed' };
+    if (gasLimit > CAP) return { ...out, decision: 'GasLimitTooHigh' };
+    const q = { ...p };
+    if (voucher && !q.voucherUsed) {
+      if (voucher.for !== s.address || s.epoch > voucher.validUntil) return { ...out, decision: 'BadVoucher' };
+      q.bonus += voucher.bonus; q.voucherUsed = true;
+    }
+    const fromEpoch = out.reserve < q.epochLeft ? out.reserve : q.epochLeft;
+    const fromBonus = out.reserve - fromEpoch;
+    if (fromBonus > q.bonus) return { ...out, decision: !fresh && q.perEpoch !== 0n ? 'StakeProofStale' : 'InsufficientAllowance' };
+    q.epochLeft -= fromEpoch; q.bonus -= fromBonus;
+    return { ...out, pass: q, fromEpoch, fromBonus };
+  }
+
+  function sponsored(kind, voucher, value = 0n) {
+    const e = evaluate(kind, voucher, value);
+    s.nonce++;
+    if (e.decision !== 'Approved') {
+      const fee = G.decline * price;
+      if (s.balance < fee) return { verdict: 'REJECTED', decision: e.decision, hash: null };
+      s.balance -= fee;
+      return { verdict: 'SPONSOR_DECLINED', decision: e.decision, feeWei: fee, senderPaidWei: fee, budgetSpentWei: 0n, hash: hash() };
+    }
+    s.pass = e.pass;
+    const ok = kind !== 'revert';
+    if (ok && kind === 'delegate') { s.balance -= value; s.stake += value; }
+    const fee = (G[kind] || G.run)[0] * price;
+    return { verdict: ok ? 'SPONSORED_SUCCESS' : 'SPONSORED_APP_REVERT', decision: 'Approved', feeWei: fee, senderPaidWei: 0n, budgetSpentWei: e.reserve, reserveWei: e.reserve, hash: hash() };
+  }
+
+  return {
+    kind: 'sim', unit: UNIT, typicalReserve: G.run[1] * price, defaultStake: '1000',
+    async init() {},
+    async state() {
+      const { p, fresh } = rolled();
+      return { address: s.address, balance: s.balance, stake: s.stake, epoch: s.epoch, epochEndsIn: null, tiers,
+        epochLeft: p.epochLeft, perEpoch: s.pass.perEpoch, bonus: p.bonus, synced: s.pass.synced,
+        stale: !fresh && s.pass.perEpoch !== 0n, voucherUsed: s.pass.voucherUsed, tierAllowance: allowanceFor(s.stake) };
+    },
+    async createWallet() { s.address = '0x' + hash().slice(2, 42); return s.address; },
+    async fund() { s.balance += 1500n * ETH; return { note: 'Added 1,500 simulated test PROS.' }; },
+    async preview(kind, voucher) { const e = evaluate(kind, voucher); return { decision: e.decision, reserveWei: e.reserve, gasLimit: e.gasLimit }; },
+    async send(kind, voucher) { return sponsored(kind, voucher); },
+    async stake(amount, voucher) {
+      if (amount > s.balance) throw new Error('Not enough balance to stake that much.');
+      if (evaluate('delegate', voucher, amount).decision === 'Approved') return { ...sponsored('delegate', voucher, amount), sponsoredStake: true };
+      const fee = G.stake * price;
+      if (s.balance < amount + fee) throw new Error('Not enough balance for the stake plus its gas.');
+      s.balance -= amount + fee; s.stake += amount; s.nonce++;
+      return { verdict: 'SELF_PAID', feeWei: fee, senderPaidWei: fee, hash: hash() };
+    },
+    async sync() {
+      const fee = G.sync * price;
+      if (s.balance < fee) throw new Error('You need a little balance to pay for the sync yourself.');
+      s.balance -= fee;
+      const { p } = rolled(); const per = allowanceFor(s.stake);
+      if (per < p.epochLeft) p.epochLeft = per;
+      p.perEpoch = per; p.synced = s.epoch; s.pass = p;
+      return { verdict: 'SELF_PAID', feeWei: fee, senderPaidWei: fee, perEpoch: per, hash: hash() };
+    },
+    async poke() { s.epoch++; return { epoch: s.epoch, advanced: true }; },
+    async voucher(stranger) {
+      const forAddr = stranger ? '0x' + hash().slice(2, 42) : s.address;
+      return { for: forAddr, bonus: 4n * ETH / 1000n, validUntil: s.epoch + 12, label: stranger ? `made out to ${short(forAddr)}` : 'made out to you' };
+    },
+  };
+}
+
+// =====================================================================
+// Live: the deployed HollowSponsor on Pharos Atlantic. The test wallet's key is created in this
+// browser, kept in this browser's storage, and is for testnet funds only.
+// =====================================================================
+const LIVE = { rpcUrl: 'https://atlantic.dplabs-internal.com', chainId: 688689, explorer: 'https://atlantic.pharosscan.xyz',
+  faucet: 'https://testnet.pharosnetwork.xyz', hollow: '', staking: '', stakingTarget: '', poolId: '', app: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983' };
+const VECTOR = { key: '0x' + '11'.repeat(32), payer: '0x1563915e194D8CfBA1943570603F7606A3115508',
+  payerData: '0x8db884349cab407ff72e20e2210dce9c197fb20972669e5229c63b6797a9786813be0756a50d40116344bea784813e3edc06c12297b69c28bb517609c3da324f00',
+  hash: '0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe' };
+
+function makeLive() {
+  const E = window.ethers;
+  const CTX = 'tuple(uint256 chainId, address sender, uint64 nonce, uint64 gasLimit, uint256 maxFeePerGas, uint256 effectivePriorityFeePerGas, tuple(address to, uint256 value, bytes data)[] calls, bytes payerData)';
+  const H = new E.Interface([
+    `function preview(${CTX} ctx) view returns (uint8 decision, uint256 reserveWei, uint256 epochLeftWei, uint256 bonusLeftWei)`,
+    'function available(address) view returns (uint256 epochLeftWei, uint256 bonusWei, bool stale)',
+    'function passOf(address) view returns (tuple(uint64 epochLeftWei, uint64 perEpochWei, uint64 bonusWei, uint24 epoch, uint24 syncedEpoch, uint8 flags))',
+    'function ruleOf(address, bytes4) view returns (tuple(bool allowed, bool allowValue, uint32 maxGasLimit))',
+    'function tiers() view returns (tuple(uint128 minStake, uint64 perEpochWei)[])',
+    'function allowanceFor(uint256) view returns (uint64)',
+    'function currentEpoch() view returns (uint24)', 'function epochStartedAt() view returns (uint40)', 'function epochLength() view returns (uint32)',
+    'function sync(address) returns (uint64)', 'function poke() returns (uint24)',
+    'event Sponsored(address indexed sender, uint64 indexed nonce, uint256 reservedWei, uint256 fromEpochWei, uint256 fromBonusWei, uint256 epochLeftWei, uint256 bonusLeftWei)',
+  ]);
+  const S = new E.Interface(['function delegate() payable', 'function delegate(bytes32) payable', 'function stakeOf(address) view returns (uint256)']);
+  const A = new E.Interface(['function run(uint256) returns (uint256)', 'function ping() returns (bool)']);
+  const DECISIONS = ['Approved', 'Paused', 'WrongChain', 'NotSingleCall', 'CallNotAllowed', 'ValueNotAllowed', 'GasLimitTooHigh', 'Blocked', 'BadVoucher', 'StakeProofStale', 'InsufficientAllowance', 'CircuitBreaker'];
+  let wallet = null, id = 0;
+
+  async function rpc(method, params = []) {
+    const res = await fetch(LIVE.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
+    const body = await res.json();
+    if (body.error) throw new Error(body.error.message || method + ' failed');
+    return body.result;
+  }
+  const read = async (to, iface, fn, args = []) => iface.decodeFunctionResult(fn, await rpc('eth_call', [{ to, data: iface.encodeFunctionData(fn, args) }, 'latest']));
+  async function receipt(hash) {
+    for (let i = 0; i < 60; i++) { const r = await rpc('eth_getTransactionReceipt', [hash]); if (r) return r; await new Promise((ok) => setTimeout(ok, 1500)); }
+    throw new Error('No receipt yet for ' + hash + '. Check the explorer before trying again.');
+  }
+  // Minimal RLP integers: zero is the empty string, and r and s lose their leading zero bytes.
+  const u = (v) => { const n = BigInt(v); if (n === 0n) return '0x'; let h = n.toString(16); if (h.length % 2) h = '0' + h; return '0x' + h; };
+  function sign53(w, tx) {
+    const head = [u(tx.chainId), u(tx.nonce), u(tx.maxPriorityFeePerGas), u(tx.maxFeePerGas), u(tx.gasLimit), tx.to ? tx.to.toLowerCase() : '0x', u(tx.value), tx.data, [], tx.payer.toLowerCase(), tx.payerData];
+    const digest = E.keccak256(E.concat(['0x53', E.encodeRlp(head)]));
+    const sig = w.signingKey.sign(digest);
+    const raw = E.concat(['0x53', E.encodeRlp([...head, u(sig.yParity), u(sig.r), u(sig.s)])]);
+    return { raw, hash: E.keccak256(raw) };
+  }
+  function selfcheck() {
+    const w = new E.Wallet(VECTOR.key);
+    return sign53(w, { chainId: 1337n, nonce: 0n, maxPriorityFeePerGas: 1n, maxFeePerGas: 10n, gasLimit: 50000n, to: null, value: 0n, data: '0x6000', payer: VECTOR.payer, payerData: VECTOR.payerData }).hash === VECTOR.hash;
+  }
+  async function plain(to, data, value = 0n) {
+    const [nonce, gp, est] = await Promise.all([
+      rpc('eth_getTransactionCount', [wallet.address, 'pending']), rpc('eth_gasPrice'),
+      rpc('eth_estimateGas', [{ from: wallet.address, to, data, value: E.toQuantity(value) }]),
+    ]);
+    const raw = await wallet.signTransaction({ type: 2, chainId: LIVE.chainId, nonce: Number(BigInt(nonce)), maxFeePerGas: BigInt(gp) * 2n, maxPriorityFeePerGas: 0n, gasLimit: BigInt(est) * 13n / 10n, to, data, value });
+    const r = await receipt(await rpc('eth_sendRawTransaction', [raw]));
+    if (BigInt(r.status) !== 1n) throw new Error('That transaction reverted: ' + r.transactionHash);
+    const fee = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0);
+    return { verdict: 'SELF_PAID', feeWei: fee, senderPaidWei: fee, hash: r.transactionHash };
+  }
+  function callFor(kind, value = 0n) {
+    if (kind === 'delegate') return { to: LIVE.stakingTarget, data: LIVE.poolId ? S.encodeFunctionData('delegate(bytes32)', [LIVE.poolId]) : S.encodeFunctionData('delegate()'), value };
+    if (kind === 'badsel') return { to: LIVE.app, data: A.encodeFunctionData('ping'), value: 0n };
+    return { to: LIVE.app, data: A.encodeFunctionData('run', [kind === 'revert' ? 0n : 1n]), value: 0n };
+  }
+  async function build(kind, payerData, value = 0n) {
+    const c = callFor(kind, value); const pd = payerData && /^0x[0-9a-fA-F]*$/.test(payerData) ? payerData : '0x';
+    const [nonce, gp, ruleRes] = await Promise.all([
+      rpc('eth_getTransactionCount', [wallet.address, 'pending']), rpc('eth_gasPrice'),
+      read(LIVE.hollow, H, 'ruleOf', [c.to, c.data.slice(0, 10)]),
+    ]);
+    const cap = ruleRes[0].allowed ? BigInt(ruleRes[0].maxGasLimit) : 150000n;
+    const maxFee = BigInt(gp);
+    let gasLimit = 150000n < cap ? 150000n : cap;
+    try {
+      const est = await rpc('eth_estimateGas', [{ from: wallet.address, to: c.to, data: c.data, value: E.toQuantity(c.value), maxFeePerGas: E.toQuantity(maxFee), maxPriorityFeePerGas: '0x0', payer: LIVE.hollow, payerData: pd, gas: E.toQuantity(cap) }, 'latest']);
+      gasLimit = BigInt(est) * 12n / 10n;
+    } catch (_) { /* a declined or reverting call cannot be estimated; keep the default */ }
+    if (kind === 'biggas') gasLimit = cap + 1n;
+    const tx = { chainId: BigInt(LIVE.chainId), nonce: BigInt(nonce), maxPriorityFeePerGas: 0n, maxFeePerGas: maxFee, gasLimit, to: c.to, value: c.value, data: c.data, payer: LIVE.hollow, payerData: pd };
+    const ctx = { chainId: tx.chainId, sender: wallet.address, nonce: tx.nonce, gasLimit, maxFeePerGas: maxFee, effectivePriorityFeePerGas: 0n, calls: [{ to: c.to, value: c.value, data: c.data }], payerData: pd };
+    const p = await read(LIVE.hollow, H, 'preview', [ctx]);
+    return { tx, decision: DECISIONS[Number(p[0])] || 'Unknown', reserveWei: gasLimit * maxFee, gasLimit };
+  }
+  const budget = async () => { const a = await read(LIVE.hollow, H, 'available', [wallet.address]); return a[0] + a[1]; };
+  async function sponsored(kind, payerData, value = 0n) {
+    const b = await build(kind, payerData, value);
+    const [bal0, bud0] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), budget()]);
+    const signed = sign53(wallet, b.tx);
+    try { await rpc('eth_sendRawTransaction', [signed.raw]); } catch (err) { return { verdict: 'REJECTED', decision: b.decision, error: err.message, hash: null }; }
+    const r = await receipt(signed.hash);
+    const [bal1, bud1] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), budget()]);
+    const status = Number(BigInt(r.status)); const fee = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0);
+    const topic = H.getEvent('Sponsored').topicHash;
+    const approved = (r.logs || []).some((l) => l.address.toLowerCase() === LIVE.hollow.toLowerCase() && l.topics[0] === topic);
+    const moved = status === 1 ? value : 0n;
+    return { verdict: approved ? (status === 1 ? 'SPONSORED_SUCCESS' : 'SPONSORED_APP_REVERT') : 'SPONSOR_DECLINED', decision: b.decision, feeWei: fee,
+      senderPaidWei: BigInt(bal0) - BigInt(bal1) - moved, budgetSpentWei: bud0 - bud1, reserveWei: b.reserveWei, hash: r.transactionHash };
+  }
+
+  return {
+    kind: 'live', unit: 'PHRS', typicalReserve: 150000n * 10n * GWEI, defaultStake: '0.01',
+    async init() {
+      try { const r = await fetch('../deployments/hollow-' + LIVE.chainId + '.json'); if (r.ok) { const d = await r.json(); LIVE.hollow = d.hollowSponsor || LIVE.hollow; LIVE.staking = d.stakeSource || d.demoStaking || LIVE.staking; LIVE.stakingTarget = d.stakingTarget || d.demoStaking || LIVE.staking; LIVE.poolId = d.poolId || ''; LIVE.app = d.demoApp || d.target || LIVE.app; } } catch (_) { /* no deployment file beside this page */ }
+      if (!LIVE.hollow) throw new Error('Hollow is not deployed on the testnet yet, so there is nothing live to connect to.');
+      if (!selfcheck()) throw new Error('The 0x53 encoder check failed in this browser.');
+      if (BigInt(await rpc('eth_chainId')) !== BigInt(LIVE.chainId)) throw new Error('The RPC is not Pharos Atlantic.');
+      try { const k = localStorage.getItem('hollow-demo-key'); if (k) wallet = new E.Wallet(k); } catch (_) { /* storage unavailable */ }
+    },
+    async state() {
+      const [epoch, started, length, tiersRes] = await Promise.all([read(LIVE.hollow, H, 'currentEpoch'), read(LIVE.hollow, H, 'epochStartedAt'), read(LIVE.hollow, H, 'epochLength'), read(LIVE.hollow, H, 'tiers')]);
+      const tiers = tiersRes[0].map((t) => ({ minStake: t.minStake, perEpoch: t.perEpochWei }));
+      const base = { address: wallet ? wallet.address : null, balance: 0n, stake: 0n, epoch: Number(epoch[0]), tiers,
+        epochEndsIn: Math.max(0, Number(started[0]) + Number(length[0]) - Math.floor(Date.now() / 1000)), epochLeft: 0n, perEpoch: 0n, bonus: 0n, synced: 0, stale: false, voucherUsed: false, tierAllowance: 0n };
+      if (!wallet) return base;
+      const [bal, stake, av, pass] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), read(LIVE.staking, S, 'stakeOf', [wallet.address]), read(LIVE.hollow, H, 'available', [wallet.address]), read(LIVE.hollow, H, 'passOf', [wallet.address])]);
+      const tierAllowance = (await read(LIVE.hollow, H, 'allowanceFor', [stake[0]]))[0];
+      return { ...base, balance: BigInt(bal), stake: stake[0], epochLeft: av[0], bonus: av[1], stale: av[2], perEpoch: pass[0].perEpochWei, synced: Number(pass[0].syncedEpoch), voucherUsed: (Number(pass[0].flags) & 1) === 1, tierAllowance };
+    },
+    async createWallet() {
+      wallet = E.Wallet.createRandom();
+      try { localStorage.setItem('hollow-demo-key', wallet.privateKey); } catch (_) { /* kept for this visit only */ }
+      return wallet.address;
+    },
+    async fund() { return { note: 'Send a little test PHRS to your address from the faucet. That also activates the wallet on-chain.', link: LIVE.faucet }; },
+    async preview(kind, payerData) { const b = await build(kind, payerData); return { decision: b.decision, reserveWei: b.reserveWei, gasLimit: b.gasLimit }; },
+    async send(kind, payerData) { return sponsored(kind, payerData); },
+    async stake(amount, payerData) {
+      if ((await build('delegate', payerData, amount)).decision === 'Approved') return { ...(await sponsored('delegate', payerData, amount)), sponsoredStake: true };
+      const c = callFor('delegate', amount); return plain(c.to, c.data, amount);
+    },
+    async sync() { return plain(LIVE.hollow, H.encodeFunctionData('sync', [wallet.address])); },
+    async poke() { const before = (await read(LIVE.hollow, H, 'currentEpoch'))[0]; await plain(LIVE.hollow, H.encodeFunctionData('poke')); const after = (await read(LIVE.hollow, H, 'currentEpoch'))[0]; return { epoch: Number(after), advanced: after !== before }; },
+    async voucher() { return null; },
+    explorerTx: (h) => LIVE.explorer + '/tx/' + h,
+  };
+}
+
+// =====================================================================
+// Page
+// =====================================================================
+let be = makeSim();
+let st = null, callKind = 'run', voucher = null, busy = false;
+const totals = { count: 0, hollow: 0n, you: 0n };
+const logLines = [];
+
+function log(text) {
+  const t = new Date().toTimeString().slice(0, 5);
+  logLines.unshift([t, text]);
+  $('log').innerHTML = '';
+  for (const [a, b] of logLines.slice(0, 40)) { const li = document.createElement('li'); const s1 = document.createElement('span'); const s2 = document.createElement('span'); s1.textContent = a; s2.textContent = b; li.append(s1, s2); $('log').append(li); }
+}
+function tally(r) {
+  if (!r) return;
+  if (r.verdict === 'SPONSORED_SUCCESS' || r.verdict === 'SPONSORED_APP_REVERT') { totals.count++; totals.hollow += r.feeWei; }
+  if (r.senderPaidWei && r.senderPaidWei > 0n) totals.you += r.senderPaidWei;
+}
+const currentVoucher = () => (be.kind === 'live' ? $('i-voucher').value.trim() || null : voucher);
+
+function showResult(r, what) {
+  const box = $('result'); box.hidden = false; box.innerHTML = '';
+  const div = document.createElement('div'); const big = document.createElement('div'); big.className = 'big'; const sub = document.createElement('div'); sub.className = 'small muted num';
+  const u = be.unit;
+  if (r.verdict === 'SPONSORED_SUCCESS') { div.className = 'result'; big.textContent = `Done. You paid 0 for gas. Forest paid ${fmt(r.feeWei)} ${u}.`; sub.textContent = `Allowance used: ${fmt(r.budgetSpentWei)} (reserved up front at the gas limit).`; }
+  else if (r.verdict === 'SPONSORED_APP_REVERT') { div.className = 'result warn'; big.textContent = `The app rejected it, and the allowance was still spent. Forest paid ${fmt(r.feeWei)} ${u}; you paid 0.`; sub.textContent = `Allowance used: ${fmt(r.budgetSpentWei)}. The sponsor agrees to pay before the app runs, so a failed call still costs quota.`; }
+  else if (r.verdict === 'SPONSOR_DECLINED') { div.className = 'result no'; big.textContent = `Declined: ${REASONS[r.decision] || r.decision}. You paid ${fmt(r.senderPaidWei)} ${u} for the failed attempt.`; sub.textContent = 'Allowance used: 0. Nobody else’s allowance moved either.'; }
+  else if (r.verdict === 'REJECTED') { div.className = 'result no'; big.textContent = 'The network refused it before it was included.'; sub.textContent = r.error || 'With no balance, a wallet cannot pay for a declined attempt, so nothing was sent.'; }
+  else { div.className = 'result'; big.textContent = `${what} done. You paid ${fmt(r.feeWei)} ${u} in gas yourself.`; sub.textContent = 'An ordinary, self-paid transaction.'; }
+  div.append(big, sub);
+  if (r.hash && be.explorerTx) { const a = document.createElement('a'); a.href = be.explorerTx(r.hash); a.target = '_blank'; a.rel = 'noopener'; a.textContent = r.hash; a.className = 'hash'; div.append(a); }
+  else if (r.hash) { const h = document.createElement('div'); h.className = 'hash dim'; h.textContent = 'simulated tx ' + r.hash.slice(0, 18) + '…'; div.append(h); }
+  box.append(div);
+}
+
+async function refreshPreview() {
+  const pill = $('p-pill'), detail = $('p-detail');
+  if (!st || !st.address) { pill.className = 'chip'; pill.textContent = 'no wallet'; detail.textContent = ''; return null; }
+  try {
+    const p = await be.preview(callKind, currentVoucher());
+    const ok = p.decision === 'Approved';
+    pill.className = 'chip dot ' + (ok ? 'green' : 'red');
+    pill.textContent = ok ? 'will pay' : 'will decline';
+    detail.textContent = `${REASONS[p.decision] || p.decision}. Reserve: ${fmt(p.reserveWei)} ${be.unit}.`;
+    return p;
+  } catch (err) { pill.className = 'chip'; pill.textContent = 'unavailable'; detail.textContent = err.message; return null; }
+}
+
+function nextHint(has, pendingSync) {
+  if (!has) return 'Create a test wallet.';
+  if (st.balance === 0n && st.stake === 0n) return 'Get test funds so you have something to stake.';
+  if (st.stake === 0n) return 'Stake to get your fuel card. A newcomer voucher, under “Your fuel card”, makes even that first stake free.';
+  if (pendingSync) return 'Press “Sync my stake” so the sponsor records your new stake.';
+  if (st.stale) return 'Sync your stake to restart the allowance.';
+  if (st.perEpoch === 0n && st.bonus === 0n) return 'Your stake is below the lowest tier, so it earns no allowance yet. Stake more.';
+  if (st.epochLeft === 0n && st.perEpoch > 0n && st.synced === st.epoch) return be.kind === 'live' ? 'Your allowance starts with the next epoch. Advance the epoch once it has ended.' : 'Your allowance starts with the next epoch. Press “Go to the next epoch”.';
+  if (st.epochLeft < be.typicalReserve && st.bonus < be.typicalReserve && st.perEpoch > 0n) return 'This epoch’s allowance is used up. Go to the next epoch for a refill, or send anyway and see who pays.';
+  return 'Send a transaction and watch who pays. Then try the ones the sponsor refuses.';
+}
+
+async function render() {
+  st = await be.state();
+  const u = be.unit, has = Boolean(st.address);
+  document.querySelectorAll('[data-unit]').forEach((e) => { e.textContent = u; });
+  $('t-count').textContent = String(totals.count);
+  $('t-hollow').textContent = fmt(totals.hollow);
+  $('t-you').textContent = fmt(totals.you);
+  $('w-addr').textContent = has ? (be.kind === 'live' ? st.address : short(st.address)) : 'none yet';
+  $('w-bal').textContent = fmt(st.balance) + ' ' + u;
+  $('fc-wallet').textContent = has ? st.address.slice(0, 6) + ' \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ' + st.address.slice(-4) : '0x\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
+  $('fc-valid').textContent = st.stake > 0n ? 'While staked' : 'Stake to activate';
+  $('b-create').hidden = has; $('b-fund').disabled = !has || busy;
+  $('w-note').textContent = be.kind === 'live'
+    ? 'This wallet’s key is created in your browser and kept in this browser’s storage. It is for testnet funds only. Never put real funds in it.'
+    : 'Simulated wallet and balances. Nothing here touches a real chain.';
+  $('s-stake').textContent = fmt(st.stake) + ' ' + u;
+  $('s-per').textContent = fmt(st.perEpoch) + ' ' + u + ' per epoch';
+  const tiersEl = $('tiers'); tiersEl.innerHTML = '';
+  let mine = -1; st.tiers.forEach((t, i) => { if (st.stake >= t.minStake) mine = i; });
+  st.tiers.forEach((t, i) => { const d = document.createElement('div'); d.className = 'tier' + (i === mine ? ' on' : ''); const a = document.createElement('span'); a.textContent = `Stake ${fmt(t.minStake)} or more: ${fmt(t.perEpoch)} ${u} of gas per epoch`; d.append(a); tiersEl.append(d); });
+  const pendingSync = has && st.tierAllowance !== st.perEpoch;
+  $('s-note').textContent = !has ? '' : pendingSync
+    ? 'Your stake has changed since it was last recorded. Press “Sync my stake” so the sponsor sees it.'
+    : st.synced && st.synced === st.epoch && st.perEpoch > 0n && st.epochLeft === 0n ? 'Recorded. Your allowance goes live with the next epoch.' : '';
+  for (const id of ['b-stake', 'b-sync', 'b-poke', 'b-send', 'b-voucher', 'b-badvoucher']) $(id).disabled = !has || busy;
+  if (!$('i-stake').value) $('i-stake').value = be.defaultStake;
+  $('hint').textContent = nextHint(has, pendingSync);
+
+  $('a-epoch').textContent = String(st.epoch) + (st.epochEndsIn === null ? '' : st.epochEndsIn > 0 ? ` (ends in ${Math.ceil(st.epochEndsIn / 60)} min)` : ' (ended; anyone can advance it)');
+  $('a-left').textContent = fmt(st.epochLeft) + ' ' + u;
+  $('a-bonus').textContent = fmt(st.bonus) + ' ' + u;
+  const per = st.perEpoch > st.epochLeft ? st.perEpoch : st.epochLeft; const unit = be.typicalReserve;
+  const slots = Math.min(40, Math.max(8, Number((per + st.bonus + unit - 1n) / unit)));
+  const full = Number(st.epochLeft / unit), bonus = Number(st.bonus / unit);
+  const m = $('meter'); m.innerHTML = '';
+  for (let i = 0; i < slots; i++) { const el = document.createElement('i'); if (i < full) el.className = 'full'; else if (i < full + bonus) el.className = 'bonus'; m.append(el); }
+  m.setAttribute('aria-label', `${full} typical transactions of allowance left, plus ${bonus} from bonus`);
+  $('a-note').textContent = st.stale ? 'Your stake record is too old, so the allowance has stopped refilling. Sync your stake.'
+    : `Each block is about one typical transaction. ${full} left from this epoch’s allowance` + (bonus ? `, ${bonus} from your bonus.` : '.');
+  $('b-poke').textContent = be.kind === 'live' ? 'Advance the epoch (if it has ended)' : 'Go to the next epoch';
+  $('b-voucher').hidden = be.kind === 'live'; $('b-badvoucher').hidden = be.kind === 'live'; $('v-live').hidden = be.kind !== 'live';
+  if (be.kind === 'sim') $('v-note').textContent = voucher ? `Voucher attached, ${voucher.label}: ${fmt(voucher.bonus)} ${u}, used on your next transaction.` + (st.voucherUsed ? ' This wallet has already used its one voucher, so it will be ignored.' : '')
+    : 'A voucher is a signed, one-time credit for a wallet with no stake yet. It pays for the first few transactions, such as the stake itself.';
+
+  const ch = $('choices'); ch.innerHTML = '';
+  for (const c of CALLS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'choice'; b.setAttribute('aria-pressed', String(c.id === callKind));
+    const text = document.createElement('span'); const t = document.createElement('b'); t.textContent = c.title; const n = document.createElement('small'); n.textContent = c.note; text.append(t, n);
+    const radio = document.createElement('span'); radio.className = 'radio'; radio.setAttribute('aria-hidden', 'true');
+    b.append(text, radio);
+    b.addEventListener('click', () => { callKind = c.id; $('confirm').hidden = true; $('result').hidden = true; render(); });
+    ch.append(b);
+  }
+  await refreshPreview();
+}
+
+async function act(label, fn) {
+  if (busy) return; busy = true; $('confirm').hidden = true;
+  try { await fn(); } catch (err) { log(`${label} failed: ${err.message}`); const box = $('result'); box.hidden = false; box.innerHTML = ''; const d = document.createElement('div'); d.className = 'result no'; d.textContent = err.message; box.append(d); }
+  busy = false; await render();
+}
+
+$('b-create').addEventListener('click', () => act('Create wallet', async () => { const a = await be.createWallet(); log(`Created test wallet ${short(a)}.`); }));
+$('b-fund').addEventListener('click', () => act('Fund', async () => {
+  const r = await be.fund(); log(r.note);
+  if (r.link) { const box = $('result'); box.hidden = false; box.innerHTML = ''; const d = document.createElement('div'); d.className = 'result'; const a = document.createElement('a'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open the Pharos testnet faucet'; d.append(document.createTextNode(r.note + ' '), a); box.append(d); }
+}));
+$('b-stake').addEventListener('click', () => act('Stake', async () => {
+  const amount = parseAmount($('i-stake').value); if (amount === null || amount === 0n) throw new Error('Enter an amount to stake, such as ' + be.defaultStake + '.');
+  const r = await be.stake(amount, currentVoucher()); tally(r);
+  if (r.sponsoredStake && be.kind === 'sim') voucher = null;
+  showResult(r, 'Stake');
+  log(r.sponsoredStake ? `Staked ${fmt(amount)} ${be.unit}. Forest paid the gas (${fmt(r.feeWei)}).` : r.verdict === 'SELF_PAID' ? `Staked ${fmt(amount)} ${be.unit}. You paid the gas (${fmt(r.feeWei)}).` : `Stake not completed: ${r.verdict}.`);
+}));
+$('b-sync').addEventListener('click', () => act('Sync', async () => { const r = await be.sync(); tally(r); showResult(r, 'Sync'); log(`Synced your stake. You paid ${fmt(r.feeWei)} ${be.unit} in gas. A higher allowance starts next epoch.`); }));
+$('b-poke').addEventListener('click', () => act('Epoch', async () => { const r = await be.poke(); log(r.advanced ? `Epoch ${r.epoch} started. Allowances refilled.` : `Epoch ${r.epoch} has not ended yet.`); }));
+$('b-voucher').addEventListener('click', () => act('Voucher', async () => { voucher = await be.voucher(false); log('A newcomer voucher made out to you is attached to your next transaction.'); }));
+$('b-badvoucher').addEventListener('click', () => act('Voucher', async () => { voucher = await be.voucher(true); log('A voucher made out to a different wallet is attached. The sponsor should refuse it.'); }));
+$('i-voucher').addEventListener('input', () => { refreshPreview(); });
+
+async function doSend() {
+  const r = await be.send(callKind, currentVoucher()); tally(r);
+  if (be.kind === 'sim' && r.verdict !== 'SPONSOR_DECLINED' && r.verdict !== 'REJECTED') voucher = null;
+  showResult(r, 'Transaction');
+  const name = CALLS.find((c) => c.id === callKind).title;
+  log(`${name}: ${r.verdict.replace(/_/g, ' ').toLowerCase()}` + (r.verdict === 'SPONSOR_DECLINED' ? ` (${REASONS[r.decision] || r.decision}); you paid ${fmt(r.senderPaidWei)}.` : r.feeWei !== undefined ? `; Forest paid ${fmt(r.feeWei)}.` : '.'));
+}
+$('b-send').addEventListener('click', async () => {
+  const p = await refreshPreview();
+  if (p && p.decision !== 'Approved') { $('confirm').hidden = false; return; }
+  act('Send', doSend);
+});
+$('b-force').addEventListener('click', () => act('Send', doSend));
+$('b-cancel').addEventListener('click', () => { $('confirm').hidden = true; });
+
+async function setMode(kind) {
+  if (busy) return;
+  const next = kind === 'live' ? makeLive() : makeSim();
+  try { await next.init(); } catch (err) { $('banner').className = 'notice'; $('banner').textContent = 'Live testnet mode is not available here: ' + err.message + ' You are in the simulation.'; $('mode-live').disabled = !window.ethers || /not deployed/.test(err.message); return; }
+  be = next; voucher = null; totals.count = 0; totals.hollow = 0n; totals.you = 0n; logLines.length = 0; $('result').hidden = true; $('i-stake').value = '';
+  $('mode-sim').setAttribute('aria-pressed', String(kind === 'sim')); $('mode-live').setAttribute('aria-pressed', String(kind === 'live'));
+  $('state-chip').className = 'chip dot ' + (kind === 'live' ? 'green' : 'amber');
+  $('state-chip').textContent = kind === 'live' ? 'Testnet live' : 'Simulation';
+  $('banner').className = 'notice' + (kind === 'live' ? ' green' : '');
+  $('banner').textContent = kind === 'live'
+    ? 'Live on Pharos Atlantic testnet. Transactions are real testnet transactions sent from the test wallet in this browser.'
+    : 'Simulation. The rules are the same as the contract’s, but balances, fees and transactions on this page are made up and nothing is sent to a chain.';
+  $('foot').textContent = kind === 'live'
+    ? `Hollow sponsor ${LIVE.hollow} · chain ${LIVE.chainId} · 0x53 encoder check passed in this browser.`
+    : 'Hollow, the fuel card for Pharos, is a willPay policy contract for Pharos native sponsored transactions (type 0x53), built by Forest Staking. Simulated figures use a 10 gwei gas price and are illustrative.';
+  log(kind === 'live' ? 'Connected to Pharos Atlantic.' : 'Simulation ready. Create a test wallet to begin.');
+  await render();
+}
+$('mode-sim').addEventListener('click', () => setMode('sim'));
+$('mode-live').addEventListener('click', () => setMode('live'));
+if (!window.ethers) $('mode-live').disabled = true;
+setMode('sim');
+})();
+</script>
+
+</html>
