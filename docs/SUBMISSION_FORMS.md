@@ -33,7 +33,7 @@ Confirmations: tick both. The repository holds no private keys and no `.env` fil
 What Did You Build?
 
 ```text
-The fuel card for Pharos: HollowSponsor, a willPay policy a validator can run. It pays the gas of accounts staked with it, up to an allowance per epoch set by the size of their stake, and only for calls the owner has listed. It is live on Atlantic, passed our 13-check boundary suite on-chain, and pays for swaps on our Track 3 app.
+Forest Staking's fuel card for Pharos: HollowSponsor, a willPay policy a validator can run. It pays the gas of accounts staked with it, up to an allowance per epoch set by the size of their stake, and only for calls the owner has listed. It is live on Atlantic, passed our 13-check boundary suite on-chain, and pays for swaps on our Track 3 app.
 ```
 
 On-Chain Proof:
