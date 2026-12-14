@@ -23,7 +23,7 @@ Assigned Account B Public Address:
 Public GitHub Repo URL & Commit Hash:
 
 ```text
-https://github.com/TaffForest/hollow  commit <fill in: the latest commit on the branch you submit>
+https://github.com/TaffForest/hollow  commit cf8f572e36829eaf317e104f7198b7bbc46a18b8
 ```
 
 Confirmations: tick both. The repository holds no private keys and no `.env` file (`.env` is gitignored).
