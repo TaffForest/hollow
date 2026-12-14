@@ -223,6 +223,21 @@ The owner listed ForestSwap's `drip()` and `swapUsdcForNative(...)` on the fuel 
 
 All four are type `0x53`, status 1, verdict `SPONSORED_SUCCESS`. The agent is rule-based, not AI (`swap-agent --account A --sponsor hollow --max-swaps 2`): it asked the pool for test USDC because A held none, made its two swaps, and stopped. A's allowance read 0.02419558 PROS afterwards, which is 0.02937036 less the three reservations.
 
+## An AI agent on the card
+
+The card sees a wallet, a call and a stake; it does not know what is deciding. To show that, an AI model (Claude, working in Claude Code) was given a plain-English goal, "swap about 20 tUSDC into PROS in small pieces, but stop if the price drops more than 2% or the card's allowance gets below half", and acted on it from wallet A with the Hollow CLI. It made four swaps of 5 tUSDC and stopped when the goal was met, with the price down 1.89% and the allowance at 0.017442 PROS.
+
+| Swap | Tx | Block | Fee, paid by HollowSponsor | Sender paid |
+| --- | --- | --- | --- | --- |
+| 1 | [`0x48ea9461fc3c403f6958f1196c4a1084dea22aaff7a28f91611f09ddfdc1a749`](https://atlantic.pharosscan.xyz/tx/0x48ea9461fc3c403f6958f1196c4a1084dea22aaff7a28f91611f09ddfdc1a749) | 34643588 | 0.000089716 | 0 |
+| 2 | [`0xe26030b521ee28b37cd52ca936e6da5f28a8addd5b4a07c33f875f10e0debe8c`](https://atlantic.pharosscan.xyz/tx/0xe26030b521ee28b37cd52ca936e6da5f28a8addd5b4a07c33f875f10e0debe8c) | 34643610 | 0.000089736 | 0 |
+| 3 | [`0x679c7f9b9892ba08253c85b104537190768c12355dc31b971c228f76874a48f9`](https://atlantic.pharosscan.xyz/tx/0x679c7f9b9892ba08253c85b104537190768c12355dc31b971c228f76874a48f9) | 34643639 | 0.000089716 | 0 |
+| 4 | [`0xbcf0c7f47b723ec0ca93d174be94c273eafff213ed1115bd9a4807405515738c`](https://atlantic.pharosscan.xyz/tx/0xbcf0c7f47b723ec0ca93d174be94c273eafff213ed1115bd9a4807405515738c) | 34643664 | 0.000089716 | 0 |
+
+It also previewed, without sending, a token transfer with the card as payer; the card answered `CallNotAllowed`. Each decision and what the model saw before it is in `evidence/ai-agent-688689.md`.
+
+This is not an AI agent shipped in the repository: the repository's agent is rule-based, and this run cannot be repeated exactly. The team approved the goal and the run; the decisions within it were the model's.
+
 ## What this proof does not cover
 
 - **An allowance running out on Atlantic.** A call reserves about 0.002 PROS against 0.03 per epoch, so it takes about 15 calls in one epoch. It is covered by Foundry tests (`test/HollowSponsor.t.sol`, `test/FuelCardSwap.t.sol`) only.
