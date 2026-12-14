@@ -20,6 +20,7 @@ import {
   pharosStakingIface,
   previewDecision,
   redact,
+  registryIface,
   sendPlain,
   signVoucher,
   sizeGas,
@@ -469,7 +470,22 @@ async function main() {
     case 'unpause': {
       const sponsor = sponsorAdapter(config, 'hollow');
       const wallet = loadWallet('DEPLOYER');
+      // A vault locked by someone else (the organisers) has no gas-price cap yet. With a cap of 0 the
+      // node rejects every 0x53 transaction naming this sponsor, so set it before unpausing.
+      const price = ethers.parseUnits(String(config.hollow.vaultMaxGasPriceGwei), 'gwei');
+      const [[cap], [locked]] = await Promise.all([
+        rpc.read(registryIface, config.contracts.sponsorRegistry, 'maxGasPriceOf', [sponsor.address]),
+        rpc.read(registryIface, config.contracts.sponsorRegistry, 'lockedBalanceOf', [sponsor.address]),
+      ]);
+      console.log(`vault for ${sponsor.address}: ${fmt(locked)} locked, gas-price cap ${ethers.formatUnits(cap, 'gwei')} gwei`);
+      const needCap = cap !== price;
+      if (needCap) console.log(`1. setVaultMaxGasPrice(${price}) on the sponsor: sets the cap to ${config.hollow.vaultMaxGasPriceGwei} gwei`);
+      console.log(`${needCap ? '2' : '1'}. setPaused(false) on the sponsor: start sponsoring`);
       if (!broadcast) return console.log('Dry run. Add --broadcast to send.');
+      if (needCap) {
+        const c = await sendPlain(rpc, config, wallet, { to: sponsor.address, data: hollowIface.encodeFunctionData('setVaultMaxGasPrice', [price]) });
+        console.log(`cap set in ${c.transactionHash}`);
+      }
       const r = await sendPlain(rpc, config, wallet, { to: sponsor.address, data: hollowIface.encodeFunctionData('setPaused', [false]) });
       console.log(`unpaused in ${r.transactionHash}`);
       break;

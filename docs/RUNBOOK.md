@@ -92,6 +92,8 @@ Open each transaction hash on https://atlantic.pharosscan.xyz and confirm it is 
 
 **Status, 13 Dec 2026:** `HollowSponsor` is deployed at `0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c` (with `DemoStaking` at `0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03`), source-verified, paused and unfunded. It was deployed with `node cli/hollow.mjs deploy --max-fee-gwei 2 --broadcast`; the lower fee ceiling lets a deployer holding about 0.03 PROS pass the node's balance check. The organisers have offered to lock the vault for it: the reply they need (sponsor address and gas-price cap, by Wed 16 Dec 2026, 23:59 UTC+8) is in [`track1-email.txt`](track1-email.txt), and was sent on 13 Dec 2026. Step 8 below starts at `unpause` once the vault is locked, skipping `deploy` and `fund`.
 
+**Status, 14 Dec 2026:** the organisers locked 205 PROS for the sponsor (block 34598818). A vault locked by someone else has a gas-price cap of 0, and the node rejects every `0x53` transaction naming it (`TX_SPONSOR_GASPRICE_TOO_HIGH`) until the owner sets one. `unpause` now checks this and sends `setVaultMaxGasPrice` first when the cap differs from `hollow.vaultMaxGasPriceGwei`. Run on Atlantic: cap set and unpaused, A and B staked 0.01 PROS each and synced (paid by `--account DEPLOYER`).
+
 The Track 2 entry is complete without this step. The tool is proven against the official sponsor in steps 4 and 5. Do this only if you also want the example policy, `HollowSponsor`, running on Atlantic.
 
 A self-deployed sponsor needs a locked balance above the registry water level: about 200 test PROS at a 10 gwei gas-price cap (the guide quotes about 400 at 20 gwei). The organisers fund reviewed Track 1 sponsors on request. The request must be emailed by Wed 16 Dec 2026, 23:59 UTC+8, and the repository must be public first.
@@ -267,7 +269,7 @@ The submission form takes one track per submission. `main` is a complete Track 2
 
 This joins Track 1 and Track 3: `HollowSponsor` becomes the payer for ForestSwap, so a staked account swaps on its stake-earned allowance. It needs the fuel card's vault to be funded and the sponsor unpaused (section 8). It does **not** need the TargetedSponsor allowlist.
 
-**Status:** built and tested locally only. Nothing below has been sent on Atlantic.
+**Status:** run on Atlantic on 14 Dec 2026. `swap-link --broadcast` set both rules, and wallet B (staked 0.01 PROS) swapped 10 tUSDC with `--sponsor hollow`: the fuel card paid the fee and B paid nothing. Hashes are in the Track 1 section of `SUBMISSION_PROOF.md`.
 
 ```bash
 node cli/hollow.mjs swap-link                 # dry run
@@ -289,7 +291,7 @@ Boundaries that belong to this pairing: an account with no stake (`StakeProofSta
 
 A rule-based agent that gets test USDC when it runs short, swaps a fixed amount a fixed number of times, checks the sponsor before every call, and stops when the sponsor would decline. It is not AI. README, "The agent", lists its rules.
 
-**Status:** run on Atlantic on 14 Dec 2026 from the DEMO wallet with the public sponsor paying: two sponsored swaps, then it stopped. Not yet run with the fuel card as payer.
+**Status:** run on Atlantic on 14 Dec 2026 from the DEMO wallet with the public sponsor paying: two sponsored swaps, then it stopped. Run again the same day from wallet A with the fuel card paying (`--sponsor hollow --max-swaps 2`): one sponsored drip, two sponsored swaps, then it stopped. A's allowance went from 0.02937036 to 0.02419558 PROS. The agent being stopped by an exhausted allowance has not been run on Atlantic.
 
 ```bash
 node cli/hollow.mjs swap-agent --account DEMO                              # dry run: one planned action, nothing sent

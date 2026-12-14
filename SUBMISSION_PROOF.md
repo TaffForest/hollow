@@ -1,6 +1,6 @@
 # Boundary verification: challenge sponsor
 
-> This file holds two proofs. The first, below, is the boundary suite run against the official ChallengeSponsor (the Track 2 tool, Hollow). The second is [Track 3: ForestSwap, a gasless swap](#track-3-forestswap-a-gasless-swap), further down.
+> This file holds three proofs. The first, below, is the boundary suite run against the official ChallengeSponsor (the Track 2 tool, Hollow). The second is [Track 3: ForestSwap, a gasless swap](#track-3-forestswap-a-gasless-swap), further down. The third is [Track 1: the fuel card (HollowSponsor)](#track-1-the-fuel-card-hollowsponsor), at the end.
 
 - Chain ID: 688689
 - Payer: `0xfa219F1493D5ee63cEbC266327E40F0A299D431B`
@@ -158,7 +158,75 @@ Before the allowlist was granted, the deployer made one self-paid drip and one s
 ## What this proof does not cover
 
 - **The swap page's live mode has been run once**, with the public sponsor as payer (see [The swap page, live](#the-swap-page-live)). It has not been run in other browsers or with the fuel card as payer.
-- **Nothing here was paid by the fuel card (HollowSponsor).** Paying for ForestSwap with it is built and tested locally only; on Atlantic it is deployed, paused and unfunded.
+- **Nothing in this Track 3 section was paid by the fuel card (HollowSponsor).** Swaps paid by it are in the Track 1 section below.
 - **The drip limit (three per address) and the permit replay check** are covered by the Foundry tests and the local end-to-end test, not by an Atlantic transaction.
 - **The agent's other branches** (asking the pool for test USDC, waiting on a price limit, stopping when the sponsor would decline) are tested on a local chain only.
 - **Tests:** 123 Foundry tests (45 for the swap contracts, 14 for the fuel card paying for the swap), 32 offline checks, and 3 CLI end-to-end tests on a local chain.
+
+# Track 1: the fuel card (HollowSponsor)
+
+A sponsor policy for a validator: it pays the gas of accounts staked with it, up to an allowance per epoch that is set by the size of their stake. Testnet only, not audited.
+
+- Chain ID: 688689 (Pharos Atlantic testnet)
+- Sponsor: HollowSponsor [`0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c`](https://atlantic.pharosscan.xyz/address/0x8c14EE55fA0282C1b03fb5E4Be6D66086D109b1c), source verified
+- Stake source: DemoStaking [`0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03`](https://atlantic.pharosscan.xyz/address/0x60a3D1d1F012DC74b6b2388fF4E2692ad2DbAD03), source verified. It stands in for real delegations, because Forest Staking has no validator pool on Atlantic to delegate to.
+- Owner and operator: `0x4033f65FC8cCB65Cc887DE8D3f26fD31e189f806`
+- Vault: 205 PROS locked in `SponsorRegistry` by the organisers ([`0x5a8f3a7807bc2abf4d3296bee69c5733e38f67d77d9b6583d3ed3ba58ffaa884`](https://atlantic.pharosscan.xyz/tx/0x5a8f3a7807bc2abf4d3296bee69c5733e38f67d77d9b6583d3ed3ba58ffaa884), block 34598818), gas-price cap 10 gwei
+- Policy as deployed: epoch 600 s; a stake of 0.001 PROS or more earns 0.006 PROS of gas per epoch, 0.01 or more earns 0.03; each call reserves `gasLimit x maxFeePerGas` from the allowance; gas limit cap 300,000 per call; only listed calls are paid for; newcomer vouchers are off (no signer set)
+- Run: 14 Dec 2026. Full output, including the preflight checks: `evidence/hollow-onchain.md` and `.json`.
+- Source: `contracts/HollowSponsor.sol`, tests in `test/HollowSponsor.t.sol`, `test/PharosStakeSource.t.sol` and `test/FuelCardSwap.t.sol`
+
+Every receipt cited here was read back from the chain on 14 Dec 2026 and matches the type, status, block, gas and sender shown.
+
+## Switching it on
+
+| Step | Tx | Block | From |
+| --- | --- | --- | --- |
+| `setVaultMaxGasPrice(10 gwei)` | [`0x14ed01b6e7f128d81aea298b6475d5684e7602460c974b1b805d1c104945c579`](https://atlantic.pharosscan.xyz/tx/0x14ed01b6e7f128d81aea298b6475d5684e7602460c974b1b805d1c104945c579) | 34641387 | owner |
+| `setPaused(false)` | [`0x3dc65273296ec50bcca02b4d6246568929b829322db6dc7827010dc5e35aa005`](https://atlantic.pharosscan.xyz/tx/0x3dc65273296ec50bcca02b4d6246568929b829322db6dc7827010dc5e35aa005) | 34641393 | owner |
+| A stakes 0.01 PROS | [`0x9066b19993513028e7af475f2cb3f4c40285e44c676e70f103c63222a7ae7f3e`](https://atlantic.pharosscan.xyz/tx/0x9066b19993513028e7af475f2cb3f4c40285e44c676e70f103c63222a7ae7f3e) | 34641404 | wallet A |
+| B stakes 0.01 PROS | [`0x97307e47a39345ba0cb46e08d8055345c43973dac7d6f571ab33d1e941187aaf`](https://atlantic.pharosscan.xyz/tx/0x97307e47a39345ba0cb46e08d8055345c43973dac7d6f571ab33d1e941187aaf) | 34641486 | wallet B |
+| `sync` A | [`0xf4800e124b270d08de950063f58625b79b83da6e018f280f5ddd971ccbdcfef4`](https://atlantic.pharosscan.xyz/tx/0xf4800e124b270d08de950063f58625b79b83da6e018f280f5ddd971ccbdcfef4) | 34641498 | owner |
+| `sync` B | [`0x6b0edd0bae981110d1857f96e3aff545dd222cc478eb38af9a287ac8ce037012`](https://atlantic.pharosscan.xyz/tx/0x6b0edd0bae981110d1857f96e3aff545dd222cc478eb38af9a287ac8ce037012) | 34641516 | owner |
+| `poke`, epoch 2 to 3 | [`0x9fc2772cc203389566e0419bad4c7f6cde0fe631dbecc6c81e8647387fab2931`](https://atlantic.pharosscan.xyz/tx/0x9fc2772cc203389566e0419bad4c7f6cde0fe631dbecc6c81e8647387fab2931) | 34641970 | owner |
+
+After the poke, A and B each read an allowance of 0.03 PROS for the epoch. C, which has no stake, read 0.
+
+## Boundary suite: 13/13 checks passed
+
+Eight preflight checks (nothing sent) and four type `0x53` transactions to the official ReferenceApp, naming HollowSponsor as payer. The full table is in `evidence/hollow-onchain.md`.
+
+| Step | Tx | Block | Status | Verdict | Fee | Sender paid | Allowance spent |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 A calls a selector that is not allowed | [`0x8b7d6f5effb70202c1e2722050b3e6eafd784c8b304f31207586e4ce4ea8bd38`](https://atlantic.pharosscan.xyz/tx/0x8b7d6f5effb70202c1e2722050b3e6eafd784c8b304f31207586e4ce4ea8bd38) | 34642501 | 0 | SPONSOR_DECLINED | 0.000032685 | 0.000032685 | 0 |
+| S2 C, with no stake, makes the call that is valid for A and B | [`0x205664d2ac2e349d1981d57ebf7f2412b918b33e4ae2cb433ce3441d7e336d6b`](https://atlantic.pharosscan.xyz/tx/0x205664d2ac2e349d1981d57ebf7f2412b918b33e4ae2cb433ce3441d7e336d6b) | 34642512 | 0 | SPONSOR_DECLINED | 0.000034644 | 0.000034644 | 0 |
+| S3 A makes a call that the application reverts | [`0x0e7b91ddd21514f4410c63ff026a04c66faa7d253236f3b09e7f665568f22a96`](https://atlantic.pharosscan.xyz/tx/0x0e7b91ddd21514f4410c63ff026a04c66faa7d253236f3b09e7f665568f22a96) | 34642522 | 0 | SPONSORED_APP_REVERT | 0.00004072 | 0 | 0.00062964 |
+| S4 B control: a clean sponsored call | [`0xaaf220391a2b26aa1f25291ff2c30f61979a4b5b35cbafce1efefab10aa67820`](https://atlantic.pharosscan.xyz/tx/0xaaf220391a2b26aa1f25291ff2c30f61979a4b5b35cbafce1efefab10aa67820) | 34642533 | 1 | SPONSORED_SUCCESS | 0.000040753 | 0 | 0.00062964 |
+
+- **Boundary A, call and identity isolation (S1, S2, on-chain):** a staker cannot spend the card on an unlisted call, and an account without stake cannot use it at all. Neither moved A's or B's allowance.
+- **Boundary B, accounting (S3, on-chain):** when the application reverts after the sponsor approved, the reserved allowance is still spent and the sponsor pays the fee. The tool warned `CALL_LIKELY_TO_REVERT` before sending.
+- **Control (S4):** wallet B's clean call succeeded, sponsored, and B paid no gas. B's allowance moved only by its own transaction.
+- **Preflight only (P2 to P8):** wrong selector, wrong target, attached value, gas limit above the cap, no budget, `willPay` called by C describing A as the sender, and forged `payerData`; each was declined with the expected reason.
+
+Allowance after the suite: A 0.02937036, B 0.02937036, C 0.
+
+## The fuel card pays for ForestSwap
+
+The owner listed ForestSwap's `drip()` and `swapUsdcForNative(...)` on the fuel card ([`0x809f8b4899608cc976114ead7bcdcc119db34016b18e648e408bb0815b6233ca`](https://atlantic.pharosscan.xyz/tx/0x809f8b4899608cc976114ead7bcdcc119db34016b18e648e408bb0815b6233ca), block 34642603; [`0x5edecf46696a37319e15d5dc1a6617af8bb6d1dfb088c568e3c53ab8d9eea6c9`](https://atlantic.pharosscan.xyz/tx/0x5edecf46696a37319e15d5dc1a6617af8bb6d1dfb088c568e3c53ab8d9eea6c9), block 34642608). Neither contract was changed or redeployed.
+
+| What | Tx | Block | Gas used | Fee, paid by HollowSponsor | Sender paid | Allowance reserved |
+| --- | --- | --- | --- | --- | --- | --- |
+| B swaps 10 tUSDC for PROS | [`0x644abb16f385cfd72f73d186700ffab6d7bae45533cc5bcc78b9fea174f6d20d`](https://atlantic.pharosscan.xyz/tx/0x644abb16f385cfd72f73d186700ffab6d7bae45533cc5bcc78b9fea174f6d20d) | 34642648 | 106,836 | 0.000106836 | 0 | 0.00194658 |
+| Agent (wallet A): drip | [`0x2c0c1630caeb9f9da0501416a0aec342f357bf2e135304516fc0713f3a9dff99`](https://atlantic.pharosscan.xyz/tx/0x2c0c1630caeb9f9da0501416a0aec342f357bf2e135304516fc0713f3a9dff99) | 34642685 | 101,371 | 0.000101371 | 0 | 0.00153988 |
+| Agent: swap 10 tUSDC | [`0x3533d3a1ad2fdfc1deea6e09420e9db055e2fbd8f618c39956141dbc5492ab92`](https://atlantic.pharosscan.xyz/tx/0x3533d3a1ad2fdfc1deea6e09420e9db055e2fbd8f618c39956141dbc5492ab92) | 34642697 | 106,836 | 0.000106836 | 0 | 0.00194658 |
+| Agent: swap 10 tUSDC | [`0x5ca9ef6b01382409242da83994011c70466fb45872f9da8f4b196a78a62976f1`](https://atlantic.pharosscan.xyz/tx/0x5ca9ef6b01382409242da83994011c70466fb45872f9da8f4b196a78a62976f1) | 34642708 | 89,716 | 0.000089716 | 0 | 0.00168832 |
+
+All four are type `0x53`, status 1, verdict `SPONSORED_SUCCESS`. The agent is rule-based, not AI (`swap-agent --account A --sponsor hollow --max-swaps 2`): it asked the pool for test USDC because A held none, made its two swaps, and stopped. A's allowance read 0.02419558 PROS afterwards, which is 0.02937036 less the three reservations.
+
+## What this proof does not cover
+
+- **An allowance running out on Atlantic.** A call reserves about 0.002 PROS against 0.03 per epoch, so it takes about 15 calls in one epoch. It is covered by Foundry tests (`test/HollowSponsor.t.sol`, `test/FuelCardSwap.t.sol`) only.
+- **Newcomer vouchers, operator grants, blocking an account and the circuit breaker** are tested locally and not exercised on Atlantic. Vouchers are off in this deployment.
+- **Real delegations.** The stake is read from a demo staking contract. The adapter for real Pharos delegations (`PharosStakeSource`) was checked read-only against mainnet and has not been deployed.
+- **The epoch refill** was seen once (epoch 2 to 3). Nothing was run across a later epoch boundary.
+- **The vault has about 5 PROS of headroom** above the estimated 200 PROS water level, which the pool monitor reports as a warning. At about 0.0001 PROS a transaction that is ample for the demo.
