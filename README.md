@@ -425,6 +425,8 @@ What it cannot do, like any sponsor: know that a swap will revert. A swap that f
 
 `swap-agent` is a small rule-based agent. It is not AI: its whole policy is the function `agentDecide` in `cli/lib/swap.mjs`, which is checked offline. It holds no gas, so the only thing that pays for what it does is the sponsor.
 
+The fuel card does not know what is deciding to send a transaction; it sees a wallet, a call and that wallet's stake. So the same card works as a gas budget for any autonomous agent, AI or otherwise, and its limits (listed calls only, an allowance per epoch, a block and a pause held by the operator) sit outside the agent's control. The agent run here is rule-based; no AI agent has been run on it.
+
 ```bash
 node cli/hollow.mjs swap-agent --account DEMO                       # dry run: plans and checks its first action
 node cli/hollow.mjs swap-agent --account DEMO --broadcast           # public sponsor pays
