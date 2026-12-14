@@ -111,6 +111,12 @@ test('CLI end to end on anvil', { skip: !(artifactsReady && anvilReady) && 'need
   assert.match(ok('preview', '--account', 'A'), /preview\s+Approved; willPay eth_call -> true/);
   assert.match(ok('status', '--account', 'A'), /epoch allowance 0\.03/);
 
+  // An operator grant: a fixed allowance for one account, with no stake. Dry run first, then sent.
+  const grantee = '0x00000000000000000000000000000000000000A1';
+  assert.match(ok('grant', '--for', grantee, '--bonus', '0.002'), /bonus now 0\.0; after 0\.002[\s\S]*Dry run/);
+  assert.match(ok('grant', '--for', grantee, '--bonus', '0.002', '--broadcast'), /Bonus is now 0\.002/);
+  assert.match(ok('grant', '--for', grantee, '--bonus', '0.001', '--broadcast'), /Bonus is now 0\.003/);
+
   // The whole preflight suite passes, including C presenting a genuine voucher made out to A.
   r = cli('verify', '--sponsor', 'hollow');
   assert.equal(r.code, 0, r.out);

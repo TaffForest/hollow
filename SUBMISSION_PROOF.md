@@ -223,6 +223,10 @@ The owner listed ForestSwap's `drip()` and `swapUsdcForNative(...)` on the fuel 
 
 All four are type `0x53`, status 1, verdict `SPONSORED_SUCCESS`. The agent is rule-based, not AI (`swap-agent --account A --sponsor hollow --max-swaps 2`): it asked the pool for test USDC because A held none, made its two swaps, and stopped. A's allowance read 0.02419558 PROS afterwards, which is 0.02937036 less the three reservations.
 
+## The swap page, with the card paying
+
+A wallet made in the browser has no stake, so the operator granted it a fixed allowance of 0.01 PROS (`hollow grant`, [`0x74c1a541…95d6`](https://atlantic.pharosscan.xyz/tx/0x74c1a541ceee026b405986f47b08bcf250d7fea22d634a0dea81ec0cedea95d6), block 34644470). With the page's payer switch on "Forest fuel card" in live mode, wallet `0x014b2dc8AB6a80ac5f449392F7AF542EFFFc6D1D` swapped 10 tUSDC: [`0x4bdbdfc353844a81c16d0602b272ef3e726deef5404c04a30fa09a2ef48eccf3`](https://atlantic.pharosscan.xyz/tx/0x4bdbdfc353844a81c16d0602b272ef3e726deef5404c04a30fa09a2ef48eccf3), block 34644550, type `0x53`, status 1, fee 0.000089578 PROS paid by HollowSponsor, wallet paid 0. The page reported "Gas was paid by the Forest fuel card" and its allowance meter went from 0.01 to 0.008 PROS. This was the first operator grant and the first fuel-card transaction sent from the page; it was run once, in one browser.
+
 ## An AI agent on the card
 
 The card sees a wallet, a call and a stake; it does not know what is deciding. To show that, an AI model (Claude, working in Claude Code) was given a plain-English goal, "swap about 20 tUSDC into PROS in small pieces, but stop if the price drops more than 2% or the card's allowance gets below half", and acted on it from wallet A with the Hollow CLI. It made four swaps of 5 tUSDC and stopped when the goal was met, with the price down 1.89% and the allowance at 0.017442 PROS.
@@ -241,7 +245,7 @@ This is not an AI agent shipped in the repository: the repository's agent is rul
 ## What this proof does not cover
 
 - **An allowance running out on Atlantic.** A call reserves about 0.002 PROS against 0.03 per epoch, so it takes about 15 calls in one epoch. It is covered by Foundry tests (`test/HollowSponsor.t.sol`, `test/FuelCardSwap.t.sol`) only.
-- **Newcomer vouchers, operator grants, blocking an account and the circuit breaker** are tested locally and not exercised on Atlantic. Vouchers are off in this deployment.
+- **Newcomer vouchers, blocking an account and the circuit breaker** are tested locally and not exercised on Atlantic. Vouchers are off in this deployment.
 - **Real delegations.** The stake is read from a demo staking contract. The adapter for real Pharos delegations (`PharosStakeSource`) was checked read-only against mainnet and has not been deployed.
 - **The epoch refill** was seen once (epoch 2 to 3). Nothing was run across a later epoch boundary.
 - **The vault has about 5 PROS of headroom** above the estimated 200 PROS water level, which the pool monitor reports as a warning. At about 0.0001 PROS a transaction that is ample for the demo.

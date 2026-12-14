@@ -1,0 +1,63 @@
+1
+00:00:00,000 --> 00:00:05,002
+ForestSwap, by Forest Staking A gasless swap on the Pharos Atlantic testnet. Every transaction in this video is real.
+
+2
+00:00:05,002 --> 00:00:10,277
+Switch from the simulation to the live testnet.
+
+3
+00:00:10,277 --> 00:00:18,573
+Create a brand-new wallet in the browser. It holds no gas token at all.
+
+4
+00:00:18,573 --> 00:00:31,845
+Off screen, Forest sends the wallet 1 wei so the account exists on-chain, and loads 0.01 PROS of allowance onto its fuel card. 1 wei cannot pay for a transaction. Waiting time is cut from this video.
+
+5
+00:00:31,845 --> 00:00:36,905
+Step one: ask the pool for 100 test USDC. The wallet has no gas, so a sponsor has to pay for the transaction.
+
+6
+00:00:36,905 --> 00:00:43,411
+Done. The gas was paid by the public testnet sponsor. The wallet paid nothing.
+
+7
+00:00:43,411 --> 00:00:48,474
+Step two: swap 10 test USDC for PROS. One transaction to one contract. A signature replaces the usual approve step.
+
+8
+00:00:48,474 --> 00:00:54,978
+Swapped, and sponsored again. The wallet now holds PROS it never had to buy.
+
+9
+00:00:54,978 --> 00:01:00,985
+But a public subsidy does not last. Who pays for gasless after that?
+
+10
+00:01:00,985 --> 00:01:07,489
+Forest Staking's fuel card. Stake with Forest and we cover your gas, up to an allowance. It is our own sponsor contract, live on this testnet.
+
+11
+00:01:07,489 --> 00:01:11,746
+Switch the payer to the Forest fuel card.
+
+12
+00:01:11,746 --> 00:01:17,253
+The card reads this wallet’s allowance from the contract: 0.01 PROS.
+
+13
+00:01:17,253 --> 00:01:22,315
+Same swap. This time Forest’s sponsor is asked to pay.
+
+14
+00:01:22,315 --> 00:01:33,329
+Gas was paid by the Forest fuel card. The wallet paid nothing, and the card’s allowance went down.
+
+15
+00:01:33,329 --> 00:01:39,338
+Three sponsored transactions. Zero gas paid by the user.
+
+16
+00:01:39,338 --> 00:01:44,840
+github.com/TaffForest/hollow Testnet demo, not audited. Test tokens have no value.

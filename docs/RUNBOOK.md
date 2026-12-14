@@ -86,7 +86,7 @@ Open each transaction hash on https://atlantic.pharosscan.xyz and confirm it is 
 1. Create a public GitHub repository and push this folder.
 2. Before pushing, run `git status` and confirm `.env` is not listed.
 3. Commit the files in `evidence/` and `SUBMISSION_PROOF.md`.
-4. Update the Status table in `README.md` with the four transaction hashes.
+4. Update the Status table in `docs/TOOL.md` with the four transaction hashes.
 
 ## 7. Optional: ask for funding for the example sponsor
 
@@ -138,7 +138,7 @@ Commit `deployments/hollow-688689.json` and the new files in `evidence/`. Verify
 
 Step 8 uses the demo staking contract, because Forest's Atlantic validator has been decommissioned and there is no Forest pool on the testnet to delegate to.
 
-The adapter for real delegations, `PharosStakeSource`, is in the repository and was verified read-only against Pharos mainnet (see the README's Status table). To use it on a network where you run a validator, set `hollow.pharosPoolId` in `config/atlantic.json` to that pool's id and deploy with `node cli/hollow.mjs deploy --stake-source pharos --broadcast`.
+The adapter for real delegations, `PharosStakeSource`, is in the repository and was verified read-only against Pharos mainnet (see the Status table in `docs/TOOL.md`). To use it on a network where you run a validator, set `hollow.pharosPoolId` in `config/atlantic.json` to that pool's id and deploy with `node cli/hollow.mjs deploy --stake-source pharos --broadcast`.
 
 ## 9. Submit
 
@@ -150,7 +150,7 @@ Include the four transaction hashes from `evidence/challenge-onchain.md`, and th
 
 ## 10. ForestSwap, the gasless swap demo (Track 3)
 
-Work on the `forestswap` branch. `main` stays a complete Track 2 entry. Read the README's ForestSwap section first for what the demo is and what has and has not been run.
+Work on the `forestswap` branch. `main` stays a complete Track 2 entry. Read [`FORESTSWAP.md`](FORESTSWAP.md) first for what the demo is and what has and has not been run.
 
 Dates that matter, all UTC+8 (subtract 8 hours for UK time):
 
@@ -223,7 +223,7 @@ Push the branch so the source is public, then send the email in [`docs/ALLOWLIST
 
 ### 10.6 Settle the activation question
 
-Done on 13 Dec 2026, and the answer is yes: 1 wei is enough (results in the README's Activation section). ReferenceApp is already allowlisted on TargetedSponsor, so this was tested before the pool was, without touching the A / B / C quotas. The three commands, for a new demo wallet:
+Done on 13 Dec 2026, and the answer is yes: 1 wei is enough (results in the Activation section of [`FORESTSWAP.md`](FORESTSWAP.md)). ReferenceApp is already allowlisted on TargetedSponsor, so this was tested before the pool was, without touching the A / B / C quotas. The three commands, for a new demo wallet:
 
 ```bash
 node cli/hollow.mjs send --account DEMO --sponsor targeted --broadcast    # before activation: expect a refusal before inclusion
@@ -235,7 +235,7 @@ The public RPC allows 500 requests per 5 minutes. If a command answers `HTTP 429
 
 ### 10.7 The sponsored run
 
-**Status:** the drip and the swap below were run on 14 Dec 2026 from the DEMO wallet, both `SPONSORED_SUCCESS` with the wallet paying 0. The hashes are in the README's ForestSwap status table and in `evidence/forestswap-688689.jsonl`.
+**Status:** the drip and the swap below were run on 14 Dec 2026 from the DEMO wallet, both `SPONSORED_SUCCESS` with the wallet paying 0. The hashes are in the status table of [`FORESTSWAP.md`](FORESTSWAP.md) and in `evidence/forestswap-688689.jsonl`.
 
 Once `swap-status` shows the pool is allowlisted:
 
@@ -289,7 +289,7 @@ Boundaries that belong to this pairing: an account with no stake (`StakeProofSta
 
 ### 10.10 The agent
 
-A rule-based agent that gets test USDC when it runs short, swaps a fixed amount a fixed number of times, checks the sponsor before every call, and stops when the sponsor would decline. It is not AI. README, "The agent", lists its rules.
+A rule-based agent that gets test USDC when it runs short, swaps a fixed amount a fixed number of times, checks the sponsor before every call, and stops when the sponsor would decline. It is not AI. [`FORESTSWAP.md`](FORESTSWAP.md#the-agent) lists its rules.
 
 **Status:** run on Atlantic on 14 Dec 2026 from the DEMO wallet with the public sponsor paying: two sponsored swaps, then it stopped. Run again the same day from wallet A with the fuel card paying (`--sponsor hollow --max-swaps 2`): one sponsored drip, two sponsored swaps, then it stopped. A's allowance went from 0.02937036 to 0.02419558 PROS. The agent being stopped by an exhausted allowance has not been run on Atlantic.
 
@@ -305,5 +305,5 @@ Each transaction is recorded in `evidence/forestswap-688689.jsonl` as `agent-dri
 ## What has and has not been tested
 
 - Tested: the contracts (Foundry), the `0x53` encoding (against the proposal's signed vector), the gas check and pool rules (offline checks), and the CLI end to end on a local chain, including `monitor` and the gas check.
-- Not tested before your first run: broadcasting a `0x53` transaction to Atlantic, Atlantic's handling of the `payer` fields in `eth_estimateGas`, and `monitor` against the real SponsorRegistry. The water level it prints is an estimate (see the README). Step 4 exercises the read paths against the real chain without sending anything, so run it first.
+- Not tested before your first run: broadcasting a `0x53` transaction to Atlantic, Atlantic's handling of the `payer` fields in `eth_estimateGas`, and `monitor` against the real SponsorRegistry. The water level it prints is an estimate (see `docs/TOOL.md`). Step 4 exercises the read paths against the real chain without sending anything, so run it first.
 - ForestSwap: tested locally only (Foundry, and the CLI on a local chain with self-paid gas). Nothing of it has been deployed or sent on Atlantic. Section 10 lists what remains, in order.

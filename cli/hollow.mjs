@@ -56,6 +56,7 @@ Stake and vouchers (Hollow)
   sync --for <address> --broadcast                Re-read an account's stake (self-paid, --account pays)
   poke --broadcast                                Advance the epoch if it has ended
   voucher --for <address> --bonus 0.003 [--epochs 12]   Sign an onboarding voucher, print payerData
+  grant --for <address> --bonus 0.01 --broadcast  Operator credits an account with a fixed allowance that does not refill
 
 Operating a sponsor
   deploy [--with-demo-app] --broadcast    Deploy DemoStaking and HollowSponsor, set rules and tiers
@@ -347,6 +348,25 @@ async function main() {
       const [epoch] = await rpc.read(hollowIface, sponsor.address, 'currentEpoch');
       console.log(`done in ${r.transactionHash}. Epoch is now ${epoch}.`);
       if (target) console.log('A new or higher allowance starts with the next epoch.');
+      break;
+    }
+
+    case 'grant': {
+      // The operator credits an account with a fixed, non-refilling gas allowance. No stake is needed,
+      // so it is the way to give one wallet (a demo wallet, an agent) a hard spending cap.
+      const sponsor = sponsorAdapter(config, 'hollow');
+      const wallet = loadWallet('DEPLOYER');
+      if (!args.for || !args.bonus) throw new Error('grant needs --for <address> and --bonus <PROS>');
+      const target = ethers.getAddress(String(args.for));
+      const add = ethers.parseEther(String(args.bonus));
+      if (add <= 0n || add >= 2n ** 64n) throw new Error('--bonus must be above 0 and below about 18.4');
+      const [, bonusBefore] = await rpc.read(hollowIface, sponsor.address, 'available', [target]);
+      console.log(`grant ${fmt(add)} of bonus allowance to ${target} on ${sponsor.address} (sent by ${wallet.address})`);
+      console.log(`  bonus now ${fmt(bonusBefore)}; after ${fmt(bonusBefore + add)}. It does not refill.`);
+      if (!broadcast) return console.log('Dry run. Add --broadcast to send.');
+      const r = await sendPlain(rpc, config, wallet, { to: sponsor.address, data: hollowIface.encodeFunctionData('grantBonus', [[target], add]) });
+      const [, bonusAfter] = await rpc.read(hollowIface, sponsor.address, 'available', [target]);
+      console.log(`done in ${r.transactionHash}. Bonus is now ${fmt(bonusAfter)}.`);
       break;
     }
 
