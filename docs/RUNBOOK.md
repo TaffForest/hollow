@@ -289,7 +289,7 @@ Boundaries that belong to this pairing: an account with no stake (`StakeProofSta
 
 A rule-based agent that gets test USDC when it runs short, swaps a fixed amount a fixed number of times, checks the sponsor before every call, and stops when the sponsor would decline. It is not AI. README, "The agent", lists its rules.
 
-**Status:** tested on a local chain (self-paid) and as a dry run against Atlantic. No sponsored agent run has been sent.
+**Status:** run on Atlantic on 14 Dec 2026 from the DEMO wallet with the public sponsor paying: two sponsored swaps, then it stopped. Not yet run with the fuel card as payer.
 
 ```bash
 node cli/hollow.mjs swap-agent --account DEMO                              # dry run: one planned action, nothing sent
