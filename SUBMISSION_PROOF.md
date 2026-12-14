@@ -1,5 +1,7 @@
 # Boundary verification: challenge sponsor
 
+> This file holds two proofs. The first, below, is the boundary suite run against the official ChallengeSponsor (the Track 2 tool, Hollow). The second is [Track 3: ForestSwap, a gasless swap](#track-3-forestswap-a-gasless-swap), further down.
+
 - Chain ID: 688689
 - Payer: `0xfa219F1493D5ee63cEbC266327E40F0A299D431B`
 - Target: `0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983`
@@ -68,3 +70,83 @@ sender's sponsor budget before and after. The shared vault balance is not used.
 | B | 0.01979 | 2 | 0.00946523 | -0.00053477 |
 | C | 0.019761388 | 2 | 0.0 | -0.0 |
 
+---
+
+# Track 3: ForestSwap, a gasless swap
+
+A wallet that holds test USDC and no usable gas swaps into the native token, and a sponsor pays the fee. Testnet demo, not audited; the test token has no value.
+
+- Chain ID: 688689 (Pharos Atlantic testnet)
+- App: ForestSwap [`0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19`](https://atlantic.pharosscan.xyz/address/0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19), source verified
+- Test token: TestUSDC [`0xc56cf95d69f949D40087c59b354cc697e6c614f0`](https://atlantic.pharosscan.xyz/address/0xc56cf95d69f949D40087c59b354cc697e6c614f0), source verified, 6 decimals, EIP-2612 permit
+- Payer: TargetedSponsor `0x78e4F60a08118F57b63f063bAC296cC38a4adA66`, which pays for any sender calling an allowlisted contract
+- Demo wallet: `0x8250b56A929775F6ad5d94AbA8126C68eE0E824e`. It has only ever been given 1 wei, which cannot pay for a transaction.
+- Deployer: `0x4033f65FC8cCB65Cc887DE8D3f26fD31e189f806`
+- Runs: 13 and 14 Dec 2026. Every transaction is in `evidence/forestswap-688689.jsonl`.
+- Source: `contracts/swap/`, `cli/lib/swap.mjs`, `web/swap.html`
+
+Every receipt cited here was read back from the chain on 14 Dec 2026 and matches the type, status, block and gas shown.
+
+## The gasless journey
+
+The user's whole journey is two calls to one contract. The swap carries a permit signature, so there is no approve transaction.
+
+| Step | Tx | Block | Type | Status | Verdict | Fee | Sender paid | Fee paid by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `drip()`: receive 100 tUSDC | [`0x0b17f7fa9d1bcca32292f55ca27875516a1bea385949af1f6dff762d85cabaa5`](https://atlantic.pharosscan.xyz/tx/0x0b17f7fa9d1bcca32292f55ca27875516a1bea385949af1f6dff762d85cabaa5) | 34593118 | 0x53 | 1 | SPONSORED_SUCCESS | 0.000097262 | 0 | payer |
+| `swapUsdcForNative`: sell 10 tUSDC | [`0x3edca4c24ec83a6c43a0b2066b31b6b0dbf4dd657f14ed5a6d6887efdab2f0a5`](https://atlantic.pharosscan.xyz/tx/0x3edca4c24ec83a6c43a0b2066b31b6b0dbf4dd657f14ed5a6d6887efdab2f0a5) | 34593133 | 0x53 | 1 | SPONSORED_SUCCESS | 0.000102732 | 0 | payer |
+
+Demo wallet balances across the two transactions:
+
+| | Before | After the drip | After the swap |
+| --- | --- | --- | --- |
+| tUSDC | 0 | 100 | 90 |
+| Native token | 1 wei | 1 wei | 0.000098224687275575 |
+
+The native balance rose by exactly the swap's payout (quote 0.000098224687275574) and fell by nothing, so the wallet paid no gas. "Fee paid by payer" is established from the receipt and the sender's balance, as in the first proof: the transaction is type `0x53`, the sponsor's approval log is in the receipt, and the sender's balance did not fall by the fee.
+
+## Boundaries
+
+| Result | Boundary | Evidence | Detail |
+| --- | --- | --- | --- |
+| pass | T1 The sponsor declines an app it has not allowlisted (on-chain) | [`0x46781f50e9a74a336b80fcb6d5eb852a541d52fb6377f38e7928b97691b0cbab`](https://atlantic.pharosscan.xyz/tx/0x46781f50e9a74a336b80fcb6d5eb852a541d52fb6377f38e7928b97691b0cbab), block 34590334 | A sponsored `drip` sent on purpose with `--force` on 13 Dec 2026, before ForestSwap was allowlisted. Type 0x53, status 0, SPONSOR_DECLINED. The sender (the deployer) paid the 0.000033194 fee and received no tUSDC. Without `--force` the tool refuses to send it (exit code 2). The same call from the demo wallet succeeded after allowlisting (the drip above). |
+| pass | T2 A wallet that has never received funds cannot send a sponsored transaction (network refusal) | Refused before inclusion, so there is no transaction hash | On 13 Dec 2026 the demo wallet, then never funded, submitted a sponsored call to ReferenceApp with TargetedSponsor as payer. The node answered `errcode: 80004, errmsg: INVALID_ACCOUNT_ADDRESS`. Nothing was charged to anyone. The preview had said `Approved`: `eth_call` does not enforce this rule, which is why the CLI and the page check the balance and nonce themselves. |
+| pass | T2, continued: 1 wei is enough | [`0xa9a5c658c1fd3adb6a99d4f9f79dcfbb66180e3028c3186d3cb491de823a0af2`](https://atlantic.pharosscan.xyz/tx/0xa9a5c658c1fd3adb6a99d4f9f79dcfbb66180e3028c3186d3cb491de823a0af2) (1 wei to the wallet, type 0x2), then [`0x66020e8d8a4d161bb74b9b686a499a6caf31b1d6eb57dffe3b1debd720c549d2`](https://atlantic.pharosscan.xyz/tx/0x66020e8d8a4d161bb74b9b686a499a6caf31b1d6eb57dffe3b1debd720c549d2) | The same sponsored call, sent again once the wallet held 1 wei: type 0x53, status 1, SPONSORED_SUCCESS, fee 0.000036575 paid by the payer, sender paid 0. |
+| pass | T3 A swap whose minimum output cannot be met is stopped before sending (preflight, on Atlantic) | No transaction: stopped by the preview | Read-only on 14 Dec 2026: a swap of 10 tUSDC with `--min-out 1`. The call check reports `SlippageExceeded(95368118296803, 1000000000000000000)` and the gas check reports `STOP CALL_LIKELY_TO_REVERT`. The sponsor's own preview says `Approved`, so sending it would have cost the sponsor a failed transaction; with `--broadcast` the tool refuses (exit code 3). |
+| pass | T4 A swap above the per-swap limit is stopped before sending (preflight, on Atlantic) | No transaction: stopped by the preview | Read-only on 14 Dec 2026: a swap of 301 tUSDC, above the contract's 300 limit. The call check reports `BadAmount()` and the gas check reports `STOP CALL_LIKELY_TO_REVERT`. |
+
+T1 and T2 are the boundaries with on-chain or network evidence. T3 and T4 show the preflight stopping calls the sponsor would otherwise have paid for.
+
+## Control from wallet B
+
+A clean sponsored call through ForestSwap from challenge wallet B, `0xE83Fed5e7B3c8aeC63674569f7994c193f088811`, on 14 Dec 2026:
+
+| Step | Tx | Block | Type | Status | Verdict | Fee | Sender paid | Fee paid by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B control: `drip()` on ForestSwap | [`0xcc20d3b4a5040ccbdb9f557b86642338f949724bf91cd45f638b7e58e5a29aaa`](https://atlantic.pharosscan.xyz/tx/0xcc20d3b4a5040ccbdb9f557b86642338f949724bf91cd45f638b7e58e5a29aaa) | 34593656 | 0x53 | 1 | SPONSORED_SUCCESS | 0.000097262 | 0 | payer |
+
+B received 100 tUSDC and paid no gas. TargetedSponsor has no per-wallet quota, so this did not touch the ChallengeSponsor budgets in the first proof. B's control through the official ChallengeSponsor is S4 in that proof.
+
+## The agent
+
+`swap-agent` is a rule-based agent (no AI) that holds no gas and checks the sponsor before every call. Run on 14 Dec 2026 from the demo wallet with `--max-swaps 2`:
+
+| Round | Decision | Tx | Block | Verdict | Fee | Sender paid |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | swap: it holds enough test USDC | [`0x5fd8cc672200b4b5e982005e0a4ecba434b9152d0f101c35c9939a03e6508573`](https://atlantic.pharosscan.xyz/tx/0x5fd8cc672200b4b5e982005e0a4ecba434b9152d0f101c35c9939a03e6508573) | 34593420 | SPONSORED_SUCCESS | 0.000085664 | 0 |
+| 2 | swap: it holds enough test USDC | [`0xf1125ebe12c9703149a96b0e7933eeb6a9bf3dfcb28b2c7b5dbc8b177a7642d1`](https://atlantic.pharosscan.xyz/tx/0xf1125ebe12c9703149a96b0e7933eeb6a9bf3dfcb28b2c7b5dbc8b177a7642d1) | 34593432 | SPONSORED_SUCCESS | 0.000085644 | 0 |
+| 3 | stop: it has made the 2 swaps it was asked for | none | | | | |
+
+The wallet ended with 70 tUSDC and 0.000291789377246319 of the native token, all of it from swaps.
+
+## The contracts on their own
+
+Before the allowlist was granted, the deployer made one self-paid drip and one self-paid swap to show the contracts work on the real chain independently of any sponsor: [`0xe27342cf10dc910c4127e2be1c20b483c78ac4898d4193f6938dea8fd409dc0c`](https://atlantic.pharosscan.xyz/tx/0xe27342cf10dc910c4127e2be1c20b483c78ac4898d4193f6938dea8fd409dc0c) (gas 82,206) and [`0x738f4e62cf6d8b09e7bcfdcb20104715928fd6219478656e750987664a4536f6`](https://atlantic.pharosscan.xyz/tx/0x738f4e62cf6d8b09e7bcfdcb20104715928fd6219478656e750987664a4536f6) (gas 87,651). Both gas figures match the local Foundry tests exactly.
+
+## What this proof does not cover
+
+- **The swap page's live mode has not sent a transaction.** Its simulation is complete, and in live mode it has been checked reading the pool, the quote and the sponsor from Atlantic.
+- **Nothing here was paid by the fuel card (HollowSponsor).** Paying for ForestSwap with it is built and tested locally only; on Atlantic it is deployed, paused and unfunded.
+- **The drip limit (three per address) and the permit replay check** are covered by the Foundry tests and the local end-to-end test, not by an Atlantic transaction.
+- **The agent's other branches** (asking the pool for test USDC, waiting on a price limit, stopping when the sponsor would decline) are tested on a local chain only.
+- **Tests:** 123 Foundry tests (45 for the swap contracts, 14 for the fuel card paying for the swap), 32 offline checks, and 3 CLI end-to-end tests on a local chain.
