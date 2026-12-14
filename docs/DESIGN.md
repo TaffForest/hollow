@@ -36,7 +36,7 @@ An account's whole state fits in one 256-bit slot:
 
 An approval is one `SSTORE`, to `keccak256(sender, 5)`. `test_parallelism_willPayWritesOnlyTheSendersSlot` records storage accesses and asserts exactly that slot. A decline writes nothing. Redeeming a voucher sets a bit in the same slot, so replay protection costs no extra write and no shared nonce map.
 
-`uint64` wei caps any single balance at about 18.4 PHRS, which is far above a sensible per-account gas allowance. Reservations above that are declined.
+`uint64` wei caps any single balance at about 18.4 PROS, which is far above a sensible per-account gas allowance. Reservations above that are declined.
 
 The only shared state `willPay` can write is the optional circuit breaker: 16 buckets keyed by `sender % 16`, each capped per epoch. It bounds the sponsor's total exposure per epoch at `16 * bucketCapWei` whatever happens to individual accounts. It is off when `bucketCapWei` is zero, and then nothing shared is written.
 

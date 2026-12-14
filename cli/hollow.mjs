@@ -20,6 +20,7 @@ import {
   pharosStakingIface,
   previewDecision,
   redact,
+  registryIface,
   sendPlain,
   signVoucher,
   sizeGas,
@@ -30,6 +31,7 @@ import {
 } from './lib/core.mjs';
 import { runBoundarySuite, renderProof } from './lib/verify.mjs';
 import { selfcheck } from './lib/selfcheck.mjs';
+import { SWAP_COMMANDS, SWAP_HELP, swapCommand } from './lib/swap.mjs';
 
 const HELP = `Hollow: preflight guard, gas check, pool monitor and fee attribution for Pharos sponsored transactions (type 0x53)
 Works with any sponsor. Ships with a worked example policy, HollowSponsor (stake-earned gas).
@@ -57,13 +59,16 @@ Stake and vouchers (Hollow)
 
 Operating a sponsor
   deploy [--with-demo-app] --broadcast    Deploy DemoStaking and HollowSponsor, set rules and tiers
+                                          (--max-fee-gwei <n> lowers the fee ceiling, for a deployer with little balance)
   deploy --stake-source pharos --broadcast   Same, reading real delegations to your Pharos validator pool
   fund --amount 200 --broadcast           Set the vault gas-price cap, then lock funds
   unpause --broadcast                     Start sponsoring
 
+${SWAP_HELP.trim()}
+
 Call options: --to <address> --data <hex> [--value <ether>] [--payer-data <hex>] [--gas-limit <n>]
               With no --to, the call is ReferenceApp.run(1). Use --run <n> for run(n).
-Other:        --sponsor hollow|challenge (default hollow), --account A|B|C|WARMUP|DEPLOYER
+Other:        --sponsor hollow|challenge|targeted (default hollow), --account A|B|C|WARMUP|DEPLOYER|DEMO
 
 Keys are read from .env or the environment. They are never accepted on the command line.`;
 
@@ -136,6 +141,11 @@ async function main() {
   const rpc = new Rpc(config.rpcUrl);
   const broadcast = Boolean(args.broadcast);
   const which = args.sponsor && args.sponsor !== true ? String(args.sponsor) : 'hollow';
+
+  if (SWAP_COMMANDS.includes(command)) {
+    await swapCommand(command, { args, config, rpc, broadcast, printStep });
+    return;
+  }
 
   switch (command) {
     case 'status': {
@@ -255,7 +265,7 @@ async function main() {
       const n = BigInt(receipt.blockNumber);
       const payer = tx?.payer ?? null;
       let sponsor = null;
-      for (const kind of ['hollow', 'challenge']) {
+      for (const kind of ['hollow', 'challenge', 'targeted']) {
         try {
           const s = sponsorAdapter(config, kind);
           const named = payer && s.address.toLowerCase() === payer.toLowerCase();
@@ -365,10 +375,12 @@ async function main() {
       const deployOne = async (name, ctorArgs) => {
         const art = artifact(name);
         const data = ethers.concat([art.bytecode.object, new ethers.Interface(art.abi).encodeDeploy(ctorArgs)]);
-        const r = await sendPlain(rpc, config, wallet, { data });
+        const r = await sendPlain(rpc, config, wallet, { data, maxFeePerGas: deployMaxFee });
         console.log(`  ${name} at ${r.contractAddress} (${r.transactionHash})`);
         return { address: ethers.getAddress(r.contractAddress), tx: r.transactionHash };
       };
+      // --max-fee-gwei lowers the fee ceiling for the deployment, and with it the balance the node asks the deployer to hold.
+      const deployMaxFee = args['max-fee-gwei'] ? ethers.parseUnits(String(args['max-fee-gwei']), 'gwei') : null;
       const cap = c.maxGasLimitPerCall;
       const registry = config.contracts.sponsorRegistry;
       console.log(`deployer ${wallet.address}; registry ${registry}; epoch ${c.epochLengthSeconds}s; sync valid for ${c.syncTtlEpochs} epochs`);
@@ -376,7 +388,7 @@ async function main() {
 
       const out = { chainId: config.network.chainId, deployer: wallet.address, sponsorRegistry: registry, steps: [] };
       const step = async (label, to, data) => {
-        const r = await sendPlain(rpc, config, wallet, { to, data });
+        const r = await sendPlain(rpc, config, wallet, { to, data, maxFeePerGas: deployMaxFee });
         out.steps.push({ step: label, txHash: r.transactionHash, block: Number(BigInt(r.blockNumber)) });
         console.log(`  ${label} (${r.transactionHash})`);
       };
@@ -438,7 +450,7 @@ async function main() {
       mkdirSync(path.dirname(config.deploymentFile), { recursive: true });
       writeFileSync(config.deploymentFile, `${toJson(out)}\n`);
       console.log(`\nWrote ${path.relative(ROOT, config.deploymentFile)}. The sponsor is paused and unfunded.`);
-      console.log('Next: hollow fund --amount <PHRS> --broadcast, then hollow unpause --broadcast.');
+      console.log('Next: hollow fund --amount <PROS> --broadcast, then hollow unpause --broadcast.');
       break;
     }
 
@@ -458,7 +470,22 @@ async function main() {
     case 'unpause': {
       const sponsor = sponsorAdapter(config, 'hollow');
       const wallet = loadWallet('DEPLOYER');
+      // A vault locked by someone else (the organisers) has no gas-price cap yet. With a cap of 0 the
+      // node rejects every 0x53 transaction naming this sponsor, so set it before unpausing.
+      const price = ethers.parseUnits(String(config.hollow.vaultMaxGasPriceGwei), 'gwei');
+      const [[cap], [locked]] = await Promise.all([
+        rpc.read(registryIface, config.contracts.sponsorRegistry, 'maxGasPriceOf', [sponsor.address]),
+        rpc.read(registryIface, config.contracts.sponsorRegistry, 'lockedBalanceOf', [sponsor.address]),
+      ]);
+      console.log(`vault for ${sponsor.address}: ${fmt(locked)} locked, gas-price cap ${ethers.formatUnits(cap, 'gwei')} gwei`);
+      const needCap = cap !== price;
+      if (needCap) console.log(`1. setVaultMaxGasPrice(${price}) on the sponsor: sets the cap to ${config.hollow.vaultMaxGasPriceGwei} gwei`);
+      console.log(`${needCap ? '2' : '1'}. setPaused(false) on the sponsor: start sponsoring`);
       if (!broadcast) return console.log('Dry run. Add --broadcast to send.');
+      if (needCap) {
+        const c = await sendPlain(rpc, config, wallet, { to: sponsor.address, data: hollowIface.encodeFunctionData('setVaultMaxGasPrice', [price]) });
+        console.log(`cap set in ${c.transactionHash}`);
+      }
       const r = await sendPlain(rpc, config, wallet, { to: sponsor.address, data: hollowIface.encodeFunctionData('setPaused', [false]) });
       console.log(`unpaused in ${r.transactionHash}`);
       break;

@@ -14,3 +14,8 @@ lcov.info
 
 # Local chains
 deployments/hollow-31337.json
+deployments/forestswap-31337.json
+evidence/forestswap-31337.jsonl
+
+# Local editor and assistant settings
+.claude/

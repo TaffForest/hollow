@@ -2,7 +2,7 @@
   "network": {
     "name": "Pharos Atlantic Testnet",
     "chainId": 688689,
-    "nativeSymbol": "PHRS",
+    "nativeSymbol": "PROS",
     "defaultRpcUrl": "https://atlantic.dplabs-internal.com",
     "explorerUrl": "https://atlantic.pharosscan.xyz"
   },
@@ -10,6 +10,7 @@
     "sponsorRegistry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
     "challengeSponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
     "referenceApp": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+    "targetedSponsor": "0x78e4F60a08118F57b63f063bAC296cC38a4adA66",
     "pharosStaking": "0x4100000000000000000000000000000000000000"
   },
   "gas": {
@@ -41,5 +42,12 @@
   "pool": {
     "waterLevelGasUnits": "20000000000",
     "warnMarginBps": 1000
+  },
+  "swap": {
+    "seedUsdc": "2000",
+    "seedNative": "0.02",
+    "swapUsdc": "10",
+    "slippageBps": 100,
+    "deadlineSeconds": 600
   }
 }

@@ -576,7 +576,7 @@ function makeLive() {
   }
 
   return {
-    kind: 'live', unit: 'PHRS', typicalReserve: 150000n * 10n * GWEI, defaultStake: '0.01',
+    kind: 'live', unit: 'PROS', typicalReserve: 150000n * 10n * GWEI, defaultStake: '0.01',
     async init() {
       try { const r = await fetch('../deployments/hollow-' + LIVE.chainId + '.json'); if (r.ok) { const d = await r.json(); LIVE.hollow = d.hollowSponsor || LIVE.hollow; LIVE.staking = d.stakeSource || d.demoStaking || LIVE.staking; LIVE.stakingTarget = d.stakingTarget || d.demoStaking || LIVE.staking; LIVE.poolId = d.poolId || ''; LIVE.app = d.demoApp || d.target || LIVE.app; } } catch (_) { /* no deployment file beside this page */ }
       if (!LIVE.hollow) throw new Error('Hollow is not deployed on the testnet yet, so there is nothing live to connect to.');
@@ -599,7 +599,7 @@ function makeLive() {
       try { localStorage.setItem('hollow-demo-key', wallet.privateKey); } catch (_) { /* kept for this visit only */ }
       return wallet.address;
     },
-    async fund() { return { note: 'Send a little test PHRS to your address from the faucet. That also activates the wallet on-chain.', link: LIVE.faucet }; },
+    async fund() { return { note: 'Send a little test PROS to your address from the faucet. That also activates the wallet on-chain.', link: LIVE.faucet }; },
     async preview(kind, payerData) { const b = await build(kind, payerData); return { decision: b.decision, reserveWei: b.reserveWei, gasLimit: b.gasLimit }; },
     async send(kind, payerData) { return sponsored(kind, payerData); },
     async stake(amount, payerData) {

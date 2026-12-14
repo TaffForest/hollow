@@ -1,0 +1,28 @@
+{
+  "chainId": 688689,
+  "deployer": "0x4033f65FC8cCB65Cc887DE8D3f26fD31e189f806",
+  "compiler": {
+    "solc": "0.8.24",
+    "optimizerRuns": 200,
+    "evmVersion": "paris"
+  },
+  "steps": [
+    {
+      "step": "deploy TestUSDC",
+      "txHash": "0x0da3a39af8d2e7cc6d939a584f7d298af60dd84803f71a49eab6729cde4b1c65",
+      "block": 34561615
+    },
+    {
+      "step": "deploy ForestSwap",
+      "txHash": "0x8c16e31f12c192b0f547940b33c26e25769b67ea75bfc2575037ddf375785c66",
+      "block": 34561620
+    },
+    {
+      "step": "TestUSDC.setMinter(ForestSwap)",
+      "txHash": "0x2ff2a93ae7a5dab737a532899326c036ae924e6a5621594d4cf2d65ea01352ad",
+      "block": 34561625
+    }
+  ],
+  "testUsdc": "0xc56cf95d69f949D40087c59b354cc697e6c614f0",
+  "forestSwap": "0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19"
+}

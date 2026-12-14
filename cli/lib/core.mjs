@@ -108,6 +108,60 @@ export const registryIface = new ethers.Interface([
   'function getWithdrawDelayBlocks() view returns (uint256)',
 ]);
 
+// TargetedSponsor, the public example sponsor: it pays for any sender calling an allowlisted
+// contract. `sponsoredTarget(target)` returns the target when it is allowlisted and zero otherwise.
+// Its approval log is matched by topic, as the starter kit does, because its source is not public.
+export const targetedIface = new ethers.Interface([
+  'function sponsoredTarget(address target) view returns (address)',
+]);
+export const TARGETED_APPROVAL_TOPIC = '0xb0cea34ae7776e233b4853d167b84e1b3c2cf280c406f3686b704fe85a9cf47b';
+export const TARGETED_DECISIONS = ['Approved', 'TargetNotAllowlisted'];
+
+// ForestSwap, the gasless swap demo, and its test token.
+export const swapIface = new ethers.Interface([
+  'function drip()',
+  'function swapUsdcForNative(uint256 usdcIn, uint256 minNativeOut, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256 nativeOut)',
+  'function swapNativeForUsdc(uint256 minUsdcOut, uint256 deadline) payable returns (uint256 usdcOut)',
+  'function seed(uint256 usdcAmount) payable',
+  'function removeLiquidity(uint256 bps)',
+  'function setPaused(bool paused)',
+  'function reserves() view returns (uint256 reserveUsdc, uint256 reserveNative)',
+  'function quoteUsdcForNative(uint256 usdcIn) view returns (uint256)',
+  'function quoteNativeForUsdc(uint256 nativeIn) view returns (uint256)',
+  'function dripsTaken(address account) view returns (uint8)',
+  'function dripsLeft(address account) view returns (uint8)',
+  'function paused() view returns (bool)',
+  'function owner() view returns (address)',
+  'function usdc() view returns (address)',
+  'function DRIP_AMOUNT() view returns (uint256)',
+  'function MAX_DRIPS_PER_ADDRESS() view returns (uint8)',
+  'function MAX_USDC_IN() view returns (uint256)',
+  'event Dripped(address indexed account, uint256 amount, uint8 dripsTaken)',
+  'event Swapped(address indexed trader, bool usdcIn, uint256 amountIn, uint256 amountOut, uint256 reserveUsdc, uint256 reserveNative)',
+  'error NotOwner()',
+  'error PoolPaused()',
+  'error Reentrancy()',
+  'error DripLimitReached()',
+  'error Expired()',
+  'error BadAmount()',
+  'error NoLiquidity()',
+  'error SlippageExceeded(uint256 amountOut, uint256 minAmountOut)',
+  'error TransferFailed()',
+  'error NativeSendFailed()',
+  'error InsufficientBalance()',
+  'error InsufficientAllowance()',
+]);
+
+export const usdcIface = new ethers.Interface([
+  'function balanceOf(address account) view returns (uint256)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+  'function nonces(address owner) view returns (uint256)',
+  'function minter() view returns (address)',
+  'function setMinter(address minter)',
+  'function DOMAIN_SEPARATOR() view returns (bytes32)',
+  'function name() view returns (string)',
+]);
+
 export const appIface = new ethers.Interface([
   'function run(uint256 input) returns (uint256)',
   'function ping() returns (bool)',
@@ -138,13 +192,19 @@ export function loadConfig() {
   const chainId = Number(process.env.HOLLOW_CHAIN_ID || base.network.chainId);
   const deploymentFile = path.join(ROOT, 'deployments', `hollow-${chainId}.json`);
   const deployment = existsSync(deploymentFile) ? JSON.parse(readFileSync(deploymentFile, 'utf8')) : {};
+  const swapDeploymentFile = path.join(ROOT, 'deployments', `forestswap-${chainId}.json`);
+  const swapDeployment = existsSync(swapDeploymentFile) ? JSON.parse(readFileSync(swapDeploymentFile, 'utf8')) : {};
   const env = (name, fallback = '') => (process.env[name] || fallback || '').trim();
   return {
     ...base,
     network: { ...base.network, chainId },
     rpcUrl: env('PHAROS_RPC_URL', base.network.defaultRpcUrl),
     deploymentFile,
+    swapDeploymentFile,
     contracts: {
+      targetedSponsor: env('PHAROS_TARGETED_SPONSOR', base.contracts.targetedSponsor),
+      forestSwap: env('FORESTSWAP', swapDeployment.forestSwap),
+      testUsdc: env('FORESTSWAP_USDC', swapDeployment.testUsdc),
       sponsorRegistry: env('HOLLOW_REGISTRY', base.contracts.sponsorRegistry),
       challengeSponsor: env('PHAROS_CHALLENGE_SPONSOR', base.contracts.challengeSponsor),
       referenceApp: env('PHAROS_REFERENCE_APP', deployment.demoApp || base.contracts.referenceApp),
@@ -165,10 +225,13 @@ const KEY_SLOTS = {
   C: 'PRIVATE_KEY_C',
   WARMUP: 'PRIVATE_KEY_WARMUP',
   DEPLOYER: 'PRIVATE_KEY_DEPLOYER',
+  DEMO: 'PRIVATE_KEY_DEMO',
   VOUCHER: 'PRIVATE_KEY_VOUCHER_SIGNER',
 };
 
 /** Loads a wallet for a named slot. Keys come from the environment or .env only, never from argv. */
+export const keySlotName = (slot) => KEY_SLOTS[String(slot).toUpperCase()] ?? null;
+
 export function loadWallet(slot) {
   loadDotEnv();
   const name = KEY_SLOTS[String(slot).toUpperCase()];
@@ -234,12 +297,13 @@ export class Rpc {
 }
 
 /** Sends an ordinary self-paid EIP-1559 transaction and waits for its receipt. */
-export async function sendPlain(rpc, config, wallet, { to = null, data = '0x', value = 0n, gasLimit = null }) {
+export async function sendPlain(rpc, config, wallet, { to = null, data = '0x', value = 0n, gasLimit = null, maxFeePerGas = null }) {
   const [nonceHex, gasPriceHex] = await Promise.all([
     rpc.call('eth_getTransactionCount', [wallet.address, 'pending']),
     rpc.call('eth_gasPrice', []),
   ]);
-  const maxFeePerGas = BigInt(gasPriceHex) * 2n;
+  // The node checks the balance against gasLimit x maxFeePerGas, so a caller short of funds can pass a lower ceiling.
+  if (maxFeePerGas === null) maxFeePerGas = BigInt(gasPriceHex) * 2n;
   if (gasLimit === null) {
     const est = await rpc.call('eth_estimateGas', [
       { from: wallet.address, ...(to ? { to } : {}), data, value: ethers.toQuantity(value) },
@@ -311,7 +375,39 @@ export function sponsorAdapter(config, which) {
       },
     };
   }
-  throw new Error(`Unknown sponsor "${which}". Use "hollow" or "challenge".`);
+  if (which === 'targeted') {
+    const address = config.contracts.targetedSponsor;
+    if (!address) throw new Error('TargetedSponsor address is not configured.');
+    return {
+      kind: 'targeted',
+      address: ethers.getAddress(address),
+      decisions: TARGETED_DECISIONS,
+      iface: targetedIface,
+      previewFn: null,
+      approvalEvent: 'TargetedSponsored',
+      // TargetedSponsor has no named-decision preview. Its one published rule is the allowlist,
+      // so the name comes from that; the eth_call of willPay remains the real answer.
+      async preview(rpc, ctx) {
+        const to = ctx.calls[0].to;
+        const [allowed] = await rpc.read(targetedIface, address, 'sponsoredTarget', [to]);
+        const yes = allowed.toLowerCase() === to.toLowerCase() && allowed !== ethers.ZeroAddress;
+        return { decision: yes ? 'Approved' : 'TargetNotAllowlisted', reserveWei: null };
+      },
+      async isAllowlisted(rpc, target) {
+        const [allowed] = await rpc.read(targetedIface, address, 'sponsoredTarget', [target]);
+        return allowed !== ethers.ZeroAddress && allowed.toLowerCase() === target.toLowerCase();
+      },
+      // No per-sender quota: every sender calling an allowlisted contract is sponsored.
+      async budget() {
+        return { spendableWei: null, epochLeftWei: null, bonusWei: null };
+      },
+      // No published gas-limit cap.
+      async gasCap() {
+        return null;
+      },
+    };
+  }
+  throw new Error(`Unknown sponsor "${which}". Use "hollow", "challenge" or "targeted".`);
 }
 
 // ---------------------------------------------------------------------------
@@ -342,9 +438,15 @@ export function buildContext(config, tx) {
 export async function previewDecision(rpc, sponsor, ctx, { from = null } = {}) {
   const out = { decision: null, reserveWei: null, willPay: null, error: null };
   try {
-    const res = await rpc.read(sponsor.iface, sponsor.address, sponsor.previewFn, [ctx]);
-    out.decision = sponsor.decisions[Number(res[0])] ?? `Unknown(${res[0]})`;
-    out.reserveWei = res[1];
+    if (sponsor.preview) {
+      const res = await sponsor.preview(rpc, ctx);
+      out.decision = res.decision;
+      out.reserveWei = res.reserveWei;
+    } else {
+      const res = await rpc.read(sponsor.iface, sponsor.address, sponsor.previewFn, [ctx]);
+      out.decision = sponsor.decisions[Number(res[0])] ?? `Unknown(${res[0]})`;
+      out.reserveWei = res[1];
+    }
   } catch (err) {
     out.error = redact(err.message);
   }
@@ -599,8 +701,10 @@ async function snapshot(rpc, sponsor, account, block = 'latest') {
 
 /**
  * Builds, previews and (with `broadcast`) submits one sponsored transaction, then says who paid.
- * `params`: { label, to, data, value?, payerData?, gasLimit?, watch? } where `watch` is a list of
- * other accounts whose budget must not move (for example Account B).
+ * `params`: { label, to, data, value?, payerData?, gasLimit?, watch?, nativeReceived? } where
+ * `watch` is a list of other accounts whose budget must not move (for example Account B), and
+ * `nativeReceived(receipt)` returns native coin the call paid to the sender, so that it is not
+ * mistaken for a refund when the sender's balance is compared.
  */
 export async function sponsoredStep(rpc, config, sponsor, wallet, params, { broadcast = false } = {}) {
   const tx = {
@@ -684,6 +788,8 @@ export async function sponsoredStep(rpc, config, sponsor, wallet, params, { broa
   step.attribution = attribute(receipt, sponsor, {
     sender: wallet.address,
     valueWei: tx.value,
+    // Native coin the call itself paid to the sender, read from the receipt's logs by the caller.
+    receivedWei: params.nativeReceived ? params.nativeReceived(receipt) : 0n,
     balanceBeforeWei: before.balanceWei,
     balanceAfterWei: step.after.balanceWei,
     budgetBeforeWei: before.budgetWei,
@@ -697,6 +803,11 @@ export function decodeApprovalLogs(logs, sponsorAddress) {
   const out = [];
   for (const log of logs ?? []) {
     if (!sponsorAddress || log.address.toLowerCase() !== sponsorAddress.toLowerCase()) continue;
+    if ((log.topics?.[0] ?? '').toLowerCase() === TARGETED_APPROVAL_TOPIC) {
+      const addr = (t) => (t ? ethers.getAddress(`0x${t.slice(-40)}`) : null);
+      out.push({ event: 'TargetedSponsored', sender: addr(log.topics[1]), target: addr(log.topics[2]), nonce: null, reservedWei: null });
+      continue;
+    }
     for (const iface of [hollowIface, challengeIface]) {
       let parsed = null;
       try {
@@ -732,8 +843,9 @@ export function attribute(receipt, sponsor, facts) {
   let senderPaidWei = null;
   if (facts.balanceBeforeWei != null && facts.balanceAfterWei != null) {
     const delta = facts.balanceBeforeWei - facts.balanceAfterWei;
-    // A successful call moved `value`; a failed one moved nothing.
-    senderPaidWei = delta - (status === 1 ? facts.valueWei ?? 0n : 0n);
+    // A successful call moved `value` out and may have paid the sender native coin (for example a
+    // swap's output, `receivedWei`); a failed one moved nothing.
+    senderPaidWei = delta - (status === 1 ? (facts.valueWei ?? 0n) - (facts.receivedWei ?? 0n) : 0n);
   }
   const budgetSpentWei =
     facts.budgetBeforeWei != null && facts.budgetAfterWei != null ? facts.budgetBeforeWei - facts.budgetAfterWei : null;
@@ -787,6 +899,65 @@ export function signVoucher(signerWallet, { chainId, sponsor, sender, bonusWei, 
     [bonusWei, validUntilEpoch, sig.v, sig.r, sig.s]
   );
   return { digest, payerData };
+}
+
+// ---------------------------------------------------------------------------
+// ForestSwap helpers
+// ---------------------------------------------------------------------------
+
+export const SWAP_FEE_BPS = 30n;
+
+/** The pool's pricing rule, as in ForestSwap._amountOut. Pure. */
+export function quoteOut(amountIn, reserveIn, reserveOut) {
+  const [a, rin, rout] = [BigInt(amountIn), BigInt(reserveIn), BigInt(reserveOut)];
+  if (rin === 0n || rout === 0n) return 0n;
+  const inAfterFee = a * (10000n - SWAP_FEE_BPS);
+  return (inAfterFee * rout) / (rin * 10000n + inAfterFee);
+}
+
+/** The least output to accept for a quote and a slippage tolerance in basis points. Pure. */
+export const minOutFor = (quote, slippageBps) => (BigInt(quote) * (10000n - BigInt(slippageBps))) / 10000n;
+
+/** Signs an EIP-2612 permit for TestUSDC. Pure; needs no RPC. */
+export function signPermit(ownerWallet, { chainId, token, spender, value, nonce, deadline, name = 'Forest Test USDC' }) {
+  const domain = { name, version: '1', chainId, verifyingContract: token };
+  const types = {
+    Permit: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'nonce', type: 'uint256' },
+      { name: 'deadline', type: 'uint256' },
+    ],
+  };
+  const digest = ethers.TypedDataEncoder.hash(domain, types, { owner: ownerWallet.address, spender, value, nonce, deadline });
+  const sig = ownerWallet.signingKey.sign(digest);
+  return { digest, v: sig.v, r: sig.r, s: sig.s, domainSeparator: ethers.TypedDataEncoder.hashDomain(domain) };
+}
+
+/** Native coin a receipt's ForestSwap `Swapped` log says was paid to `trader`. */
+export function nativeOutFromReceipt(receipt, pool, trader) {
+  let total = 0n;
+  for (const log of receipt.logs ?? []) {
+    if (log.address.toLowerCase() !== pool.toLowerCase()) continue;
+    try {
+      const parsed = swapIface.parseLog({ topics: log.topics, data: log.data });
+      if (parsed?.name === 'Swapped' && parsed.args.usdcIn && parsed.args.trader.toLowerCase() === trader.toLowerCase()) total += parsed.args.amountOut;
+    } catch {
+      /* not a ForestSwap log */
+    }
+  }
+  return total;
+}
+
+/** Turns revert data from ForestSwap or TestUSDC into the error's name. */
+export function decodeSwapError(data) {
+  try {
+    const parsed = swapIface.parseError(data);
+    return parsed ? `${parsed.name}(${parsed.args.join(', ')})` : null;
+  } catch {
+    return null;
+  }
 }
 
 export const toJson = (obj) => JSON.stringify(obj, (_, v) => (typeof v === 'bigint' ? v.toString() : v), 2);
