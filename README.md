@@ -192,6 +192,10 @@ Every sponsor has to answer two questions: who gets free gas, and why would anyo
 
 Hollow ties sponsorship to stake. A validator already earns commission from its delegators, so it has a reason to pay their gas and a natural limit on how much. The same contract works for a liquid staking protocol or any app with a bonded token, through a one-function adapter.
 
+**Who it is for.** Free gas is not a reason to stake by itself: for someone who sends a few transactions a month the fees are small. It is a reason to stake with one validator and not another. People who hold the token stake it for the yield anyway, validators' rewards are much alike, and "we cover your gas" is a benefit a validator can offer out of its commission. It is worth most to accounts that transact a lot, and to automated agents, which get a gas budget that refills every epoch without touching the stake. It also means a staker does not have to keep unstaked tokens aside for fees.
+
+**Who it is not for.** An account with no tokens cannot stake, so the stake allowance does nothing for it. That case belongs to a public sponsor, as on the swap page, or to the voucher below.
+
 It also covers the newcomer who has no stake and no gas yet. A signed, one-time voucher pays for the first few transactions, such as the swap and the delegation that earn the stake allowance.
 
 ```
