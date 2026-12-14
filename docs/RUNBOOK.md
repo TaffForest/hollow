@@ -34,7 +34,7 @@ Open `.env` and set `PRIVATE_KEY_A`, `PRIVATE_KEY_B`, `PRIVATE_KEY_C`. Set `PHAR
 
 ```bash
 forge build && forge test     # expect: 123 tests passed
-npm run selfcheck             # expect: 26 offline checks passed
+npm run selfcheck             # expect: 32 offline checks passed
 npm run test:cli              # expect: 3 tests passed (needs anvil, which ships with Foundry)
 ```
 
@@ -170,7 +170,7 @@ Fund the **DEPLOYER** address from the Pharos faucet (https://testnet.pharosnetw
 
 ```bash
 forge build && forge test     # expect: 123 tests passed
-npm run selfcheck             # expect: 26 offline checks passed
+npm run selfcheck             # expect: 32 offline checks passed
 npm run test:cli              # expect: 3 tests passed
 ```
 
@@ -233,6 +233,8 @@ The public RPC allows 500 requests per 5 minutes. If a command answers `HTTP 429
 
 ### 10.7 The sponsored run
 
+**Status:** the drip and the swap below were run on 14 Dec 2026 from the DEMO wallet, both `SPONSORED_SUCCESS` with the wallet paying 0. The hashes are in the README's ForestSwap status table and in `evidence/forestswap-688689.jsonl`.
+
 Once `swap-status` shows the pool is allowlisted:
 
 ```bash
@@ -282,6 +284,21 @@ node cli/hollow.mjs swap --account A --amount 10 --sponsor hollow --broadcast
 ```
 
 Boundaries that belong to this pairing: an account with no stake (`StakeProofStale` or `InsufficientAllowance`), a pool function that is not listed (`CallNotAllowed`), and the allowance running out inside one epoch.
+
+### 10.10 The agent
+
+A rule-based agent that gets test USDC when it runs short, swaps a fixed amount a fixed number of times, checks the sponsor before every call, and stops when the sponsor would decline. It is not AI. README, "The agent", lists its rules.
+
+**Status:** tested on a local chain (self-paid) and as a dry run against Atlantic. No sponsored agent run has been sent.
+
+```bash
+node cli/hollow.mjs swap-agent --account DEMO                              # dry run: one planned action, nothing sent
+node cli/hollow.mjs swap-agent --account DEMO --max-swaps 2 --broadcast    # public sponsor pays: one drip, two swaps
+node cli/hollow.mjs swap-agent --account A --sponsor hollow --broadcast    # after 10.9: the fuel card pays, and the
+                                                                           # agent stops when A's allowance runs out
+```
+
+Each transaction is recorded in `evidence/forestswap-688689.jsonl` as `agent-drip` or `agent-swap`. The drip limit is three per address, ever, so one wallet can only feed the agent 300 tUSDC.
 
 ## What has and has not been tested
 

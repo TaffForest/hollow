@@ -92,7 +92,7 @@ To support another sponsor contract, add an entry to `sponsorAdapter`: its previ
 
 | Part | State |
 | --- | --- |
-| Tool | 26 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification, the `0x53` encoding and the swap demo's pricing, permit and fee attribution. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
+| Tool | 32 offline checks pass (`npm run selfcheck`), covering the gas check rules, the pool classification, the `0x53` encoding and the swap demo's pricing, permit and fee attribution. The end-to-end test passes on a local anvil chain for every command except broadcasting a `0x53` transaction, which only a Pharos node accepts. |
 | 0x53 encoding | Reproduces the signed test vector in the Pharos sponsored-transaction proposal byte for byte. |
 | Atlantic on-chain evidence | Run on 13 Dec 2026 against the official `ChallengeSponsor`: four type `0x53` transactions, 13 of 13 checks passed. See [On-chain proof](#on-chain-proof), [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md) and [`evidence/`](evidence/). |
 | Pool monitor against Atlantic | Run on 13 Dec 2026 against the live SponsorRegistry. See the reading under [On-chain proof](#on-chain-proof). |
@@ -137,7 +137,7 @@ Needs Node 18.18 or later and [Foundry](https://getfoundry.sh).
 git clone <this repo> && cd hollow
 npm ci
 forge build && forge test          # 123 tests
-npm run selfcheck                  # 26 offline checks
+npm run selfcheck                  # 32 offline checks
 npm run test:cli                   # CLI end to end on a local anvil chain
 ```
 
@@ -304,7 +304,7 @@ A second, separate piece on the `forestswap` branch: a small swap demo for the c
 | Deployed on Atlantic | **Yes**, on 13 Dec 2026: ForestSwap [`0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19`](https://atlantic.pharosscan.xyz/address/0xb38AEbB6CB2E9Bb4C00536fBe857d6B415E17A19), TestUSDC [`0xc56cf95d69f949D40087c59b354cc697e6c614f0`](https://atlantic.pharosscan.xyz/address/0xc56cf95d69f949D40087c59b354cc697e6c614f0), seeded with 2000 tUSDC and 0.02 PROS. Four self-paid transactions, listed in `deployments/forestswap-688689.json` and `evidence/forestswap-688689.jsonl`. Both sources are verified on the explorer (exact match). **Not allowlisted yet.** |
 | A swap on Atlantic, self-paid | **Run on 13 Dec 2026** from the deployer: `drip` [`0xe273...dc0c`](https://atlantic.pharosscan.xyz/tx/0xe27342cf10dc910c4127e2be1c20b483c78ac4898d4193f6938dea8fd409dc0c) used 82,206 gas and a 10 tUSDC swap with a permit [`0x738f...36f6`](https://atlantic.pharosscan.xyz/tx/0x738f4e62cf6d8b09e7bcfdcb20104715928fd6219478656e750987664a4536f6) used 87,651, the same as the local tests. tUSDC went 100 to 90 and no `approve` transaction was sent. |
 | The sponsor's refusal before allowlisting | **Recorded on 13 Dec 2026.** A sponsored `drip` was sent on purpose with `--force` while ForestSwap was not allowlisted: [`0x4678...cbab`](https://atlantic.pharosscan.xyz/tx/0x46781f50e9a74a336b80fcb6d5eb852a541d52fb6377f38e7928b97691b0cbab), type `0x53`, status 0, `SPONSOR_DECLINED`. The sender paid 0.000033194 PROS and received nothing. The preview had said `TargetNotAllowlisted`, and without `--force` the tool does not send it. |
-| A sponsored swap on Atlantic | **Not run yet.** It needs the allowlist, which is queued with the organisers. The `0x53` signing and submission path it uses is the one proven in [On-chain proof](#on-chain-proof). |
+| A sponsored swap on Atlantic | **Run on 14 Dec 2026**, after the allowlist was granted. The demo wallet `0x8250b56A929775F6ad5d94AbA8126C68eE0E824e`, holding 1 wei, sent two type `0x53` transactions with TargetedSponsor as payer: `drip`, [`0x0b17...baa5`](https://atlantic.pharosscan.xyz/tx/0x0b17f7fa9d1bcca32292f55ca27875516a1bea385949af1f6dff762d85cabaa5) (gas 97,262, fee 0.000097262 PROS paid by the sponsor), and a swap of 10 tUSDC, [`0x3edc...f0a5`](https://atlantic.pharosscan.xyz/tx/0x3edca4c24ec83a6c43a0b2066b31b6b0dbf4dd657f14ed5a6d6887efdab2f0a5) (gas 102,732, fee 0.000102732 PROS paid by the sponsor). The wallet paid 0 for gas; its balances went from 0 to 90 tUSDC and from 1 wei to 0.000098224687275575 PROS. The page's live mode and the agent have not sent anything on Atlantic. |
 | Page, simulation mode | Checked in a browser: the full flow, both themes, phone width. |
 | Page, live mode | **Not run yet.** It needs the deployment. |
 | Activating a new wallet with 1 wei | **Confirmed on Atlantic, 13 Dec 2026.** A never-funded wallet was refused before inclusion; after receiving 1 wei it sent a type `0x53` transaction that TargetedSponsor paid for. See [Activation](#activation-the-one-thing-sponsorship-cannot-do). |
@@ -400,6 +400,35 @@ What the fuel card adds that the public sponsor does not have:
 
 What it cannot do, like any sponsor: know that a swap will revert. A swap that fails on slippage after the sponsor agreed still spends the sender's allowance. The CLI's preview stops those before they are sent.
 
+#### Choosing the payer on the swap page
+
+`web/swap.html` has a "Who pays the gas" switch in the swap step: the public sponsor, or the Forest fuel card. With the fuel card chosen, the page shows the wallet's allowance for the epoch as a meter. Each call draws it down by the reservation, the next call is declined when it runs out, and it refills at the next epoch.
+
+- **Simulation:** complete. Staking and the next epoch are one click each, and are labelled as simulated. The numbers follow the contract: the lowest tier in `config/atlantic.json` (0.006 per epoch) and a reservation of `gasLimit * maxFeePerGas`.
+- **Live testnet:** the page reads the wallet's allowance and the fuel card's decision from the deployed `HollowSponsor`, and names it as the payer. Today that decision is `Paused`, so the page reports "will decline" and sends nothing. Sending a fuel-card-sponsored transaction from the page has not been run.
+
+### The agent
+
+`swap-agent` is a small rule-based agent. It is not AI: its whole policy is the function `agentDecide` in `cli/lib/swap.mjs`, which is checked offline. It holds no gas, so the only thing that pays for what it does is the sponsor.
+
+```bash
+node cli/hollow.mjs swap-agent --account DEMO                       # dry run: plans and checks its first action
+node cli/hollow.mjs swap-agent --account DEMO --broadcast           # public sponsor pays
+node cli/hollow.mjs swap-agent --account A --sponsor hollow --broadcast   # the fuel card pays, up to A's allowance
+```
+
+Each round it reads its wallet and the pool and makes one decision:
+
+1. If its wallet does not exist on-chain, stop.
+2. If it has made the swaps it was asked for (`--max-swaps`, default 3), stop.
+3. If it holds less test USDC than it sells per swap (`--amount`, default 10), ask the pool for more; if it has no requests left, stop.
+4. If `--min-price` is set and the pool's price is below it, wait and send nothing.
+5. Otherwise swap.
+
+Before every call it runs the same preview and gas check as the other commands, and it stops when the sponsor would decline. With the fuel card as payer that is the point of the demo: the agent's spending is capped by the sponsor contract (listed calls only, a gas limit cap per call, an allowance per epoch), not by the agent's own rules.
+
+**Status:** tested on a local chain with self-paid gas, and as a dry run against Atlantic. It has not sent a sponsored transaction on Atlantic.
+
 **Status: local only.** 14 Foundry tests in `test/FuelCardSwap.t.sol` run the two contracts together through a model of how a node executes a type `0x53` transaction, and the CLI commands run end to end on a local chain. On Atlantic the two rules have not been set and the fuel card has sponsored nothing, because its vault is not funded yet.
 
 ### The allowlist
@@ -436,7 +465,7 @@ cli/lib/core.mjs                SDK: preview, gas check, pool monitor, submissio
 cli/lib/verify.mjs              the boundary suite and proof renderer
 cli/lib/tx53.js                 0x53 encoder (from the official starter kit)
 cli/lib/swap.mjs                the swap demo's commands
-cli/lib/selfcheck.mjs           26 offline checks
+cli/lib/selfcheck.mjs           32 offline checks
 docs/DESIGN.md                  design decisions and the storage layout
 docs/FEE_ATTRIBUTION.md         how fees are attributed, and what each outcome means
 docs/RUNBOOK.md                 step-by-step: from registration to submission

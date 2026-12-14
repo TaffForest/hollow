@@ -17,6 +17,7 @@ import {
   swapIface,
   TARGETED_APPROVAL_TOPIC,
 } from './core.mjs';
+import { agentDecide } from './swap.mjs';
 
 // Test vector from PharosNetwork/pharos-proposal, proposals/sponsored_transaction.md.
 // The two keys are the well-known 0x11..11 and 0x22..22 test keys; they hold nothing.
@@ -115,6 +116,15 @@ export function runChecks() {
   check('a sponsored swap is attributed to the sponsor, net of the swap output', paid.classification === 'SPONSORED_SUCCESS' && paid.feePayer === 'payer' && paid.senderPaidWei === 0n && paid.consistent, `${paid.classification} ${paid.senderPaidWei}`);
   const declined = attribute(receipt('0x0', []), targeted, { sender: wallet.address, valueWei: 0n, balanceBeforeWei: 10n ** 15n, balanceAfterWei: 10n ** 15n - 28_000n * 10n ** 9n });
   check('a TargetedSponsor decline is attributed to the sender', declined.classification === 'SPONSOR_DECLINED' && declined.feePayer === 'sender');
+  // The rule-based agent's policy: one decision per round, from what it can read.
+  const agentRules = { usdcIn: 10_000_000n, maxSwaps: 2, minQuote: null };
+  const agentState = { activated: true, usdc: 0n, dripsLeft: 3, reserveUsdc: 2_000_000_000n, reserveNative: 20_000_000_000_000_000n, swapsDone: 0 };
+  check('agent stops when its wallet does not exist on-chain', agentDecide({ ...agentState, activated: false }, agentRules).action === 'stop');
+  check('agent asks the pool for test USDC when it runs short', agentDecide(agentState, agentRules).action === 'drip');
+  check('agent stops when it has no test USDC and no requests left', agentDecide({ ...agentState, dripsLeft: 0 }, agentRules).action === 'stop');
+  check('agent swaps when it holds enough, at the pool quote', agentDecide({ ...agentState, usdc: 100_000_000n }, agentRules).quote === 99_205_460_778_021n);
+  check('agent waits when the price is below its limit', agentDecide({ ...agentState, usdc: 100_000_000n }, { ...agentRules, minQuote: 10n ** 15n }).action === 'wait');
+  check('agent stops once it has made its swaps', agentDecide({ ...agentState, usdc: 100_000_000n, swapsDone: 2 }, agentRules).action === 'stop');
 
   return checks;
 }

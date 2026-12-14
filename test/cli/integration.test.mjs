@@ -298,6 +298,26 @@ test('ForestSwap CLI end to end on anvil', { skip: !(artifactsReady && anvilRead
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /DripLimitReached/);
 
+  // ---- The rule-based agent: decides one step per round and stops by itself. ----
+  // A (now holding 290 tUSDC, no drips left) makes exactly the two swaps it was asked for.
+  const agentDry = ok('swap-agent', '--account', 'A', '--self-paid', '--max-swaps', '2');
+  assert.match(agentDry, /round 1\s+SWAP/);
+  assert.match(agentDry, /dry run, so it planned and checked its first action and sent nothing/);
+  const nonceBeforeAgent = BigInt(await rpc.call('eth_getTransactionCount', [trader.address, 'latest']));
+  const agentRun = ok('swap-agent', '--account', 'A', '--self-paid', '--max-swaps', '2', '--broadcast');
+  assert.match(agentRun, /round 3\s+STOP: it has made the 2 swaps it was asked for/);
+  assert.match(agentRun, /swaps made\s+2 of 2; transactions sent 2/);
+  assert.match(agentRun, /wallet now\s+270\.0 tUSDC/);
+  assert.equal(BigInt(await rpc.call('eth_getTransactionCount', [trader.address, 'latest'])), nonceBeforeAgent + 2n);
+  // A price limit above the market makes it wait and send nothing.
+  const agentWait = ok('swap-agent', '--account', 'A', '--self-paid', '--min-price', '1', '--broadcast');
+  assert.match(agentWait, /round 1\s+WAIT: the pool price is below its limit/);
+  assert.match(agentWait, /transactions sent 0/);
+  // With a sponsor that would decline, it sends nothing and ends cleanly.
+  const agentDeclined = ok('swap-agent', '--account', 'A', '--max-swaps', '1', '--broadcast');
+  assert.match(agentDeclined, /agent stopped: the sponsor would decline its next call/);
+  assert.match(agentDeclined, /transactions sent 0/);
+
   // The sponsored swap builds, signs its permit and previews; it is not sent without --broadcast.
   const dry = ok('swap', '--account', 'A', '--amount', '10');
   assert.match(dry, /payer\s+0x78e4F60a08118F57b63f063bAC296cC38a4adA66 \(targeted\)/);

@@ -29,7 +29,7 @@ import {
   usdcIface,
 } from './core.mjs';
 
-export const SWAP_COMMANDS = ['keygen', 'swap-status', 'swap-deploy', 'swap-seed', 'swap-activate', 'swap-link', 'swap-drip', 'swap'];
+export const SWAP_COMMANDS = ['keygen', 'swap-status', 'swap-deploy', 'swap-seed', 'swap-activate', 'swap-link', 'swap-drip', 'swap', 'swap-agent'];
 
 /** The ForestSwap calls the fuel card is asked to sponsor. Buying tUSDC with native needs gas money anyway, so it is left out. */
 const FUEL_CARD_CALLS = ['drip', 'swapUsdcForNative'];
@@ -51,7 +51,13 @@ ForestSwap: the gasless swap demo (Track 3)
   swap-link [--remove] --broadcast        Let the fuel card (HollowSponsor) pay for ForestSwap's drip and swap: two
                                           rules, set by its owner (self-paid by DEPLOYER). Then add --sponsor hollow
                                           to swap-drip or swap, and the sender's stake-earned allowance pays the gas.
-                                          --payer-data <hex> passes a newcomer voucher to the fuel card.`;
+                                          --payer-data <hex> passes a newcomer voucher to the fuel card.
+  swap-agent --account DEMO [--sponsor targeted|hollow] --broadcast
+                                          A rule-based agent, no AI: it gets test USDC when it runs short and swaps
+                                          --amount (default 10) up to --max-swaps (default 3) times, checking the
+                                          sponsor before every call. It stops when the sponsor would decline, for
+                                          example when a fuel card allowance is used up. --min-price <native per tUSDC>
+                                          makes it swap only at that price or better. --self-paid for local testing.`;
 
 const usdc6 = (units) => ethers.formatUnits(units, 6);
 const str = (v) => (v === undefined || v === true ? null : String(v));
@@ -182,6 +188,42 @@ function whoPaidLine(config, step) {
   const explorer = `${config.network.explorerUrl}/tx/${a.txHash}`;
   if (a.feePayer === 'payer') return `Gas of ${fmt(a.feeWei)} ${config.network.nativeSymbol} was paid by the sponsor ${step.payer}. The wallet paid ${fmt(a.senderPaidWei)}.\n  ${explorer}`;
   return `Gas of ${fmt(a.feeWei)} ${config.network.nativeSymbol} was paid by ${a.feePayer === 'sender' ? 'the wallet itself' : 'an undetermined party'} (${a.classification}).\n  ${explorer}`;
+}
+
+// The agent's whole policy, as a pure function so it can be checked offline. It decides one step from
+// what it can read: it never holds gas, so the only thing that pays for its actions is the sponsor.
+export function agentDecide(state, rules) {
+  if (!state.activated) return { action: 'stop', why: 'the wallet does not exist on-chain yet, so the network would refuse its transactions' };
+  if (state.swapsDone >= rules.maxSwaps) return { action: 'stop', why: `it has made the ${rules.maxSwaps} swap${rules.maxSwaps === 1 ? '' : 's'} it was asked for` };
+  if (state.usdc < rules.usdcIn) {
+    return state.dripsLeft > 0
+      ? { action: 'drip', why: `it holds ${usdc6(state.usdc)} tUSDC, less than the ${usdc6(rules.usdcIn)} it sells per swap` }
+      : { action: 'stop', why: 'it is out of test USDC and has used all its requests to the pool' };
+  }
+  const quote = quoteOut(rules.usdcIn, state.reserveUsdc, state.reserveNative);
+  if (quote === 0n) return { action: 'stop', why: 'the pool has no liquidity' };
+  if (rules.minQuote && quote < rules.minQuote) return { action: 'wait', quote, why: 'the pool price is below its limit' };
+  return { action: 'swap', quote, why: rules.minQuote ? 'the pool price meets its limit' : 'it holds enough test USDC' };
+}
+
+// Builds one swap: reads the pool and the token, signs the permit, and encodes the call.
+async function buildSwap(rpc, config, wallet, { pool, token }, { usdcIn, slippageBps, minOut = null }) {
+  const [[reserveUsdc, reserveNative], [balance], [nonce], [separator], block, before] = await Promise.all([
+    rpc.read(swapIface, pool, 'reserves'),
+    rpc.read(usdcIface, token, 'balanceOf', [wallet.address]),
+    rpc.read(usdcIface, token, 'nonces', [wallet.address]),
+    rpc.read(usdcIface, token, 'DOMAIN_SEPARATOR'),
+    rpc.call('eth_getBlockByNumber', ['latest', false]),
+    accountState(rpc, wallet.address),
+  ]);
+  const quote = quoteOut(usdcIn, reserveUsdc, reserveNative);
+  const minNativeOut = minOut ?? minOutFor(quote, slippageBps);
+  // The deadline is measured on the chain's clock, not this machine's.
+  const deadline = BigInt(block.timestamp) + BigInt(config.swap.deadlineSeconds);
+  const permit = signPermit(wallet, { chainId: config.network.chainId, token, spender: pool, value: usdcIn, nonce, deadline });
+  if (permit.domainSeparator !== separator) throw new Error('The permit domain does not match the token. Check the chain id and the token address.');
+  const data = swapIface.encodeFunctionData('swapUsdcForNative', [usdcIn, minNativeOut, deadline, permit.v, permit.r, permit.s]);
+  return { data, quote, minNativeOut, balance, reserveUsdc, reserveNative, before };
 }
 
 export async function swapCommand(command, { args, config, rpc, broadcast, printStep }) {
@@ -402,21 +444,8 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
       const usdcIn = ethers.parseUnits(str(args.amount) ?? String(config.swap.swapUsdc), 6);
       const slippageBps = args.slippage !== undefined ? BigInt(Math.round(Number(args.slippage) * 100)) : BigInt(config.swap.slippageBps);
 
-      const [[reserveUsdc, reserveNative], [balance], [nonce], [separator], block, before] = await Promise.all([
-        rpc.read(swapIface, pool, 'reserves'),
-        rpc.read(usdcIface, token, 'balanceOf', [wallet.address]),
-        rpc.read(usdcIface, token, 'nonces', [wallet.address]),
-        rpc.read(usdcIface, token, 'DOMAIN_SEPARATOR'),
-        rpc.call('eth_getBlockByNumber', ['latest', false]),
-        accountState(rpc, wallet.address),
-      ]);
-      const quote = quoteOut(usdcIn, reserveUsdc, reserveNative);
-      const minNativeOut = args['min-out'] !== undefined ? ethers.parseEther(str(args['min-out'])) : minOutFor(quote, slippageBps);
-      // The deadline is measured on the chain's clock, not this machine's.
-      const deadline = BigInt(block.timestamp) + BigInt(config.swap.deadlineSeconds);
-      const permit = signPermit(wallet, { chainId: config.network.chainId, token, spender: pool, value: usdcIn, nonce, deadline });
-      if (permit.domainSeparator !== separator) throw new Error('The permit domain does not match the token. Check the chain id and the token address.');
-      const data = swapIface.encodeFunctionData('swapUsdcForNative', [usdcIn, minNativeOut, deadline, permit.v, permit.r, permit.s]);
+      const minOut = args['min-out'] !== undefined ? ethers.parseEther(str(args['min-out'])) : null;
+      const { data, quote, minNativeOut, balance, reserveUsdc, reserveNative, before } = await buildSwap(rpc, config, wallet, { pool, token }, { usdcIn, slippageBps, minOut });
 
       console.log(`swap ${usdc6(usdcIn)} tUSDC for ${symbol} from ${wallet.address}`);
       console.log(`  wallet       ${usdc6(balance)} tUSDC, ${fmt(before.balanceWei)} ${symbol} (${before.balanceWei} wei)`);
@@ -452,6 +481,82 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
         const [after, [balAfter]] = await Promise.all([accountState(rpc, wallet.address), rpc.read(usdcIface, token, 'balanceOf', [wallet.address])]);
         console.log(`balances     tUSDC ${usdc6(balance)} -> ${usdc6(balAfter)}; ${symbol} ${fmt(before.balanceWei)} -> ${fmt(after.balanceWei)}`);
       }
+      break;
+    }
+
+    case 'swap-agent': {
+      const { pool, token } = requireDeployment(config);
+      const wallet = loadWallet(str(args.account) ?? 'DEMO');
+      const usdcIn = ethers.parseUnits(str(args.amount) ?? String(config.swap.swapUsdc), 6);
+      const maxSwaps = args['max-swaps'] !== undefined ? Number(args['max-swaps']) : 3;
+      if (!Number.isInteger(maxSwaps) || maxSwaps < 1 || maxSwaps > 20) throw new Error('--max-swaps must be a whole number from 1 to 20.');
+      const slippageBps = BigInt(config.swap.slippageBps);
+      // --min-price is native token per 1 tUSDC; the agent compares it with the quote for its own amount.
+      const minQuote = args['min-price'] !== undefined ? (ethers.parseEther(str(args['min-price'])) * usdcIn) / 1_000_000n : null;
+      const rules = { usdcIn, maxSwaps, minQuote };
+      const sponsor = selfPaid ? null : sponsorAdapter(config, sponsorName);
+      const payerLine = selfPaid ? 'the wallet itself (self-paid run)' : `${sponsor.address} (${sponsorName})`;
+
+      console.log(`agent        ${wallet.address}`);
+      console.log(`  rules      sell ${usdc6(usdcIn)} tUSDC per swap, at most ${maxSwaps} swap${maxSwaps === 1 ? '' : 's'}${minQuote ? `, only when 1 tUSDC buys at least ${str(args['min-price'])} ${symbol}` : ''}`);
+      console.log('             get test USDC from the pool when it runs short; check the sponsor before every call; stop when it would decline');
+      console.log(`  gas payer  ${payerLine}`);
+
+      const tally = { swapsDone: 0, calls: 0, sponsorPaidWei: 0n, walletPaidWei: 0n };
+      let stopped = null;
+      // Each round is one decision. The cap is generous: three requests to the pool plus the swaps.
+      for (let round = 1; round <= maxSwaps + 4 && !stopped; round++) {
+        const [acct, [usdc], [left], [reserveUsdc, reserveNative]] = await Promise.all([
+          accountState(rpc, wallet.address),
+          rpc.read(usdcIface, token, 'balanceOf', [wallet.address]),
+          rpc.read(swapIface, pool, 'dripsLeft', [wallet.address]),
+          rpc.read(swapIface, pool, 'reserves'),
+        ]);
+        // A self-paid run only needs gas; a sponsored one needs the account to exist.
+        const state = { activated: selfPaid ? acct.balanceWei > 0n : acct.activated, usdc, dripsLeft: Number(left), reserveUsdc, reserveNative, swapsDone: tally.swapsDone };
+        const d = agentDecide(state, rules);
+        console.log(`\nround ${round}    ${d.action.toUpperCase()}: ${d.why}`);
+        if (d.action === 'stop' || d.action === 'wait') { stopped = d.action === 'wait' ? `${d.why} (the quote is ${fmt(d.quote)} ${symbol}); run it again later` : d.why; break; }
+
+        const call = d.action === 'drip'
+          ? { label: 'agent drip', data: swapIface.encodeFunctionData('drip') }
+          : { label: 'agent swap', data: (await buildSwap(rpc, config, wallet, { pool, token }, { usdcIn, slippageBps })).data };
+        let receipt = null, step = null;
+        if (selfPaid) {
+          receipt = await plainStep(rpc, config, wallet, { to: pool, data: call.data }, call.label, { broadcast, force });
+        } else {
+          const params = { label: call.label, to: pool, data: call.data, ...payerData, nativeReceived: (r) => nativeOutFromReceipt(r, pool, wallet.address) };
+          step = await guardedSponsoredStep(rpc, config, sponsor, wallet, params, { broadcast, force, printStep });
+        }
+        if (!broadcast) { stopped = 'this is a dry run, so it planned and checked its first action and sent nothing'; break; }
+
+        if (selfPaid) {
+          if (!receipt) { stopped = 'the check before sending expects this call to fail'; break; }
+          tally.calls++;
+          recordEvidence(config, { kind: d.action === 'drip' ? 'agent-drip' : 'agent-swap', txHash: receipt.transactionHash, block: BigInt(receipt.blockNumber), account: wallet.address, selfPaid: true });
+        } else if (step.outcome !== OUTCOME.INCLUDED) {
+          // Running out of sponsored budget is how this agent is meant to end, so it is not an error.
+          if (step.preview && step.preview.willPay === false) { stopped = `the sponsor would decline its next call (${step.preview.decision ?? 'no reason given'}), so it sent nothing more`; process.exitCode = 0; }
+          else stopped = 'its next call was not sent; see the check above';
+          break;
+        } else {
+          tally.calls++;
+          const a = step.attribution;
+          if (a && a.feePayer === 'payer') tally.sponsorPaidWei += BigInt(a.feeWei);
+          if (a) tally.walletPaidWei += BigInt(a.senderPaidWei ?? 0);
+          recordEvidence(config, { kind: d.action === 'drip' ? 'agent-drip' : 'agent-swap', ...step });
+          console.log(whoPaidLine(config, step));
+          if (!a || a.classification !== 'SPONSORED_SUCCESS') { stopped = `its last call ended as ${a ? a.classification : 'unknown'}, so it stopped to be safe`; break; }
+        }
+        if (d.action === 'swap') tally.swapsDone++;
+      }
+
+      const [[usdcEnd], end] = await Promise.all([rpc.read(usdcIface, token, 'balanceOf', [wallet.address]), accountState(rpc, wallet.address)]);
+      console.log(`\nagent stopped: ${stopped ?? 'it reached the end of its rounds'}.`);
+      console.log(`  swaps made   ${tally.swapsDone} of ${maxSwaps}; transactions sent ${tally.calls}`);
+      if (!selfPaid && broadcast) console.log(`  gas          sponsor paid ${fmt(tally.sponsorPaidWei)} ${symbol}; the agent's wallet paid ${fmt(tally.walletPaidWei)}`);
+      console.log(`  wallet now   ${usdc6(usdcEnd)} tUSDC, ${fmt(end.balanceWei)} ${symbol}`);
+      if (!broadcast) console.log('\nDry run. Add --broadcast to let the agent act.');
       break;
     }
 

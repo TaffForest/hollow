@@ -221,6 +221,15 @@ textarea { width: 100%; min-height: 58px; resize: vertical; font: 12.5px var(--m
 .cardband figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
 .cardband .pitch { font-size: clamp(26px, 3.3vw, 40px); font-weight: 600; line-height: 1.08; letter-spacing: -0.035em; color: var(--text); text-wrap: balance; }
 .cardband .small { max-width: 52ch; }
+.payer { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.payer .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.allow { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--input-bg); }
+.allow .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.allow .amt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #6B9C40, #A2CC3E); }
+@media (prefers-reduced-motion: no-preference) { .meter i { transition: width .5s ease; } }
+.allow .btn { font-size: 13px; padding: 7px 12px; }
 .cardband .q { font-size: 15px; font-weight: 500; color: var(--green-bright); }
 .cardband .facts { align-self: stretch; }
 a.btn { display: inline-block; text-decoration: none; }
@@ -330,6 +339,22 @@ a.btn { display: inline-block; text-decoration: none; }
             <span class="label">You receive, about</span>
             <div class="line"><span class="out" id="q-out">0</span><span class="unit">PROS</span></div>
           </div>
+          <div class="payer">
+            <span class="label" id="pay-label">Who pays the gas</span>
+            <div class="seg" role="group" aria-labelledby="pay-label">
+              <button class="tab" id="pay-public" type="button" aria-pressed="true">Public sponsor</button>
+              <button class="tab" id="pay-card" type="button" aria-pressed="false">Forest fuel card</button>
+            </div>
+          </div>
+          <div class="allow" id="card-box" hidden>
+            <div class="top"><span class="label">Fuel card allowance left this epoch</span><span class="amt" id="c-left">0 PROS</span></div>
+            <div class="meter" aria-hidden="true"><i id="c-bar"></i></div>
+            <p class="small muted" id="c-note"></p>
+            <div class="row">
+              <button class="btn" id="b-stake" type="button">Stake with Forest (simulated)</button>
+              <button class="btn" id="b-epoch" type="button">Skip to the next epoch (simulated)</button>
+            </div>
+          </div>
           <div class="facts">
             <div><span>Least you will accept (1% tolerance)</span><b id="q-min">0 PROS</b></div>
             <div><span>Pool</span><b id="q-pool">0 tUSDC / 0 PROS</b></div>
@@ -365,7 +390,7 @@ a.btn { display: inline-block; text-decoration: none; }
           <div class="fc-title" aria-hidden="true"><span>Fuel card</span><span class="lime">for Pharos</span></div>
           <div class="fc-foot" aria-hidden="true">
             <div class="fc-wallet" id="fc-wallet">0x&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;</div>
-            <div class="fc-meta"><div><span>Cardholder</span><b>Your wallet</b></div><div><span>Valid</span><b>While staked</b></div><div><span>Tops up</span><b>Every epoch</b></div></div>
+            <div class="fc-meta"><div><span>Cardholder</span><b>Your wallet</b></div><div><span>Valid</span><b id="fc-valid">While staked</b></div><div><span>Tops up</span><b>Every epoch</b></div></div>
           </div>
         </div>
       </div>
@@ -377,7 +402,7 @@ a.btn { display: inline-block; text-decoration: none; }
           <div><span>This page today</span><b>A public testnet sponsor pays, for anyone</b></div>
           <div><span>With the fuel card</span><b>Forest Staking pays, for its stakers</b></div>
         </div>
-        <p class="small dim">Paying for these swaps with the fuel card is built and tested. It is not switched on for the testnet yet.</p>
+        <p class="small dim">Try it in the simulation: choose &ldquo;Forest fuel card&rdquo; in the swap step. On the testnet the fuel card is deployed but not funded or switched on for these swaps yet.</p>
         <a class="btn" href="index.html">See how the fuel card works</a>
       </figcaption>
     </figure>
@@ -447,6 +472,15 @@ const REASONS = {
   NoLiquidity: 'The pool has no liquidity yet.',
   PoolPaused: 'The pool is paused by its owner.',
   Expired: 'The swap deadline passed before it was included.',
+  CARD_NOT_STAKED: 'The fuel card pays for wallets staked with Forest. This wallet has no stake, so the card would decline. Nothing was sent.',
+  CARD_InsufficientAllowance: 'This wallet has no fuel card allowance left for this epoch, so the card would decline. It tops up at the next epoch. Nothing was sent.',
+  CARD_StakeProofStale: 'The fuel card has no fresh record of this wallet\u2019s stake, so it would decline. Nothing was sent.',
+  CARD_Paused: 'The fuel card is paused on the testnet until its funds are locked, so it would decline. Nothing was sent.',
+  CARD_CallNotAllowed: 'The fuel card is not set to pay for ForestSwap on the testnet yet, so it would decline. Nothing was sent.',
+  CARD_GasLimitTooHigh: 'This call asks for more gas than the fuel card allows per call. Nothing was sent.',
+  CARD_Blocked: 'This wallet has been blocked on the fuel card. Nothing was sent.',
+  CARD_CircuitBreaker: 'The fuel card has reached its spending limit for this epoch. Nothing was sent.',
+  CARD_UNAVAILABLE: 'The fuel card could not be read on the testnet. Nothing was sent.',
 };
 
 // =====================================================================
@@ -455,38 +489,51 @@ const REASONS = {
 function makeSim() {
   // Gas used is typical of local test runs; the price is the 1 gwei that Atlantic settled at.
   const GAS = { drip: 104000n, swap: 112000n }, PRICE = 1n * GWEI;
-  const SPONSOR = 'the simulated sponsor';
-  const s = { address: null, native: 0n, usdc: 0n, drips: 0, activated: false, reserveUsdc: 2000n * USDC, reserveNative: ETH / 50n };
+  const SPONSOR = 'the simulated sponsor', CARD_NAME = 'the Forest fuel card (simulated)';
+  // The fuel card's rules, as in HollowSponsor: an allowance per epoch earned by stake, and each call
+  // reserves its gas limit at the maximum fee (the lowest tier in config/atlantic.json: 0.006 per epoch).
+  const CARD = { perEpoch: (6n * ETH) / 1000n, maxFee: 10n * GWEI };
+  const s = { address: null, native: 0n, usdc: 0n, drips: 0, activated: false, reserveUsdc: 2000n * USDC, reserveNative: ETH / 50n,
+    payer: 'public', staked: false, cardLeft: 0n, epoch: 1 };
+  const reserve = (kind) => ((GAS[kind] * 12n) / 10n) * CARD.maxFee;
+  const onCard = () => s.payer === 'card';
+  const cardNo = (kind) => (!onCard() ? null : !s.staked ? 'CARD_NOT_STAKED' : s.cardLeft < reserve(kind) ? 'CARD_InsufficientAllowance' : null);
+  const paid = (kind) => { const extra = {}; if (onCard()) { s.cardLeft -= reserve(kind); extra.reservedWei = reserve(kind); } return { ...extra, payer: onCard() ? CARD_NAME : SPONSOR }; };
   const hash = () => '0x' + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
   const blocked = () => (!s.activated ? { verdict: 'NOT_SENT', reason: 'NEEDS_ACTIVATION' } : null);
   return {
-    kind: 'sim', payerLabel: SPONSOR,
+    kind: 'sim', get payerLabel() { return onCard() ? CARD_NAME : SPONSOR; },
     async init() {},
+    setPayer(id) { s.payer = id; },
+    async stake() { s.staked = true; s.cardLeft = CARD.perEpoch; },
+    async nextEpoch() { s.epoch++; if (s.staked) s.cardLeft = CARD.perEpoch; },
     async state() {
       return { address: s.address, native: s.native, usdc: s.usdc, dripsLeft: MAX_DRIPS - s.drips, activated: s.activated,
-        reserveUsdc: s.reserveUsdc, reserveNative: s.reserveNative, allowlisted: true };
+        reserveUsdc: s.reserveUsdc, reserveNative: s.reserveNative, allowlisted: true, payer: s.payer,
+        card: { staked: s.staked, leftWei: s.cardLeft, perEpochWei: CARD.perEpoch, epoch: s.epoch, perCallWei: reserve('swap') } };
     },
     async createWallet() { s.address = '0x' + hash().slice(2, 42); return s.address; },
     async activate() { s.activated = true; s.native += 1n; return { note: 'Simulated: the demo operator sent this wallet 1 wei, so the account now exists. 1 wei cannot pay for any transaction.' }; },
     async check(kind, usdcIn) {
       if (!s.activated) return { ok: false, reason: 'NEEDS_ACTIVATION' };
-      if (kind === 'drip') return s.drips >= MAX_DRIPS ? { ok: false, reason: 'DripLimitReached' } : { ok: true };
-      if (usdcIn === 0n || usdcIn > MAX_IN) return { ok: false, reason: 'BadAmount' };
-      if (usdcIn > s.usdc) return { ok: false, reason: 'InsufficientBalance' };
+      if (kind === 'drip' && s.drips >= MAX_DRIPS) return { ok: false, reason: 'DripLimitReached' };
+      if (kind !== 'drip' && (usdcIn === 0n || usdcIn > MAX_IN)) return { ok: false, reason: 'BadAmount' };
+      if (kind !== 'drip' && usdcIn > s.usdc) return { ok: false, reason: 'InsufficientBalance' };
+      const no = cardNo(kind); if (no) return { ok: false, reason: no };
       return { ok: true };
     },
     async drip() {
       const no = blocked(); if (no) return no;
-      if (s.drips >= MAX_DRIPS) return { verdict: 'NOT_SENT', reason: 'DripLimitReached' };
+      const c = await this.check('drip'); if (!c.ok) return { verdict: 'NOT_SENT', reason: c.reason };
       s.drips++; s.usdc += DRIP;
-      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.drip * PRICE, senderPaidWei: 0n, usdcDelta: DRIP, nativeDelta: 0n, hash: hash(), payer: SPONSOR };
+      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.drip * PRICE, senderPaidWei: 0n, usdcDelta: DRIP, nativeDelta: 0n, hash: hash(), ...paid('drip') };
     },
     async swap(usdcIn) {
       const no = blocked(); if (no) return no;
       const c = await this.check('swap', usdcIn); if (!c.ok) return { verdict: 'NOT_SENT', reason: c.reason };
       const out = quoteOut(usdcIn, s.reserveUsdc, s.reserveNative);
       s.usdc -= usdcIn; s.native += out; s.reserveUsdc += usdcIn; s.reserveNative -= out;
-      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.swap * PRICE, senderPaidWei: 0n, usdcDelta: -usdcIn, nativeDelta: out, hash: hash(), payer: SPONSOR };
+      return { verdict: 'SPONSORED_SUCCESS', feeWei: GAS.swap * PRICE, senderPaidWei: 0n, usdcDelta: -usdcIn, nativeDelta: out, hash: hash(), ...paid('swap') };
     },
   };
 }
@@ -497,7 +544,7 @@ function makeSim() {
 // storage, and is for testnet use only.
 // =====================================================================
 const LIVE = { rpcUrl: 'https://atlantic.dplabs-internal.com', chainId: 688689, explorer: 'https://atlantic.pharosscan.xyz',
-  faucet: 'https://testnet.pharosnetwork.xyz', sponsor: '0x78e4F60a08118F57b63f063bAC296cC38a4adA66', pool: '', token: '' };
+  faucet: 'https://testnet.pharosnetwork.xyz', sponsor: '0x78e4F60a08118F57b63f063bAC296cC38a4adA66', pool: '', token: '', card: '' };
 const TARGETED_TOPIC = '0xb0cea34ae7776e233b4853d167b84e1b3c2cf280c406f3686b704fe85a9cf47b';
 // Test vector from the Pharos sponsored-transaction proposal. The key is the public 0x11..11 test key.
 const VECTOR = { key: '0x' + '11'.repeat(32), payer: '0x1563915e194D8CfBA1943570603F7606A3115508',
@@ -519,7 +566,16 @@ function makeLive() {
     'error InsufficientBalance()', 'error InsufficientAllowance()',
   ]);
   const T = new E.Interface(['function balanceOf(address) view returns (uint256)', 'function nonces(address) view returns (uint256)']);
-  let wallet = null, id = 0;
+  // The fuel card (HollowSponsor): the same decision names, in the same order, as the contract's enum.
+  const H = new E.Interface([`function preview(${CTX} ctx) view returns (uint8 decision, uint256 reserveWei, uint256 epochLeftWei, uint256 bonusLeftWei)`,
+    'function available(address account) view returns (uint256 epochLeftWei, uint256 bonusWei, bool stale)',
+    'event Sponsored(address indexed sender, uint64 indexed nonce, uint256 reservedWei, uint256 fromEpochWei, uint256 fromBonusWei, uint256 epochLeftWei, uint256 bonusLeftWei)']);
+  const DECISIONS = ['Approved', 'Paused', 'WrongChain', 'NotSingleCall', 'CallNotAllowed', 'ValueNotAllowed', 'GasLimitTooHigh', 'Blocked', 'BadVoucher', 'StakeProofStale', 'InsufficientAllowance', 'CircuitBreaker'];
+  const CARD_TOPIC = H.getEvent('Sponsored').topicHash;
+  let wallet = null, id = 0, payer = 'public', cardMax = 0n;
+  const onCard = () => payer === 'card';
+  const payerAddr = () => (onCard() ? LIVE.card : LIVE.sponsor);
+  const payerName = () => (onCard() ? 'the Forest fuel card ' + short(LIVE.card) : 'TargetedSponsor ' + short(LIVE.sponsor));
 
   async function rpc(method, params = []) {
     const res = await fetch(LIVE.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) });
@@ -562,11 +618,17 @@ function makeLive() {
     const maxFee = BigInt(gp);
     let gasLimit = 200000n;
     try {
-      const est = await rpc('eth_estimateGas', [{ from: wallet.address, to: LIVE.pool, data, value: '0x0', maxFeePerGas: E.toQuantity(maxFee), maxPriorityFeePerGas: '0x0', payer: LIVE.sponsor, payerData: '0x' }, 'latest']);
+      const est = await rpc('eth_estimateGas', [{ from: wallet.address, to: LIVE.pool, data, value: '0x0', maxFeePerGas: E.toQuantity(maxFee), maxPriorityFeePerGas: '0x0', payer: payerAddr(), payerData: '0x' }, 'latest']);
       gasLimit = BigInt(est) * 12n / 10n;
     } catch (_) { /* a call the sponsor declines cannot be estimated; the willPay check below says so */ }
-    const tx = { chainId: BigInt(LIVE.chainId), nonce: BigInt(nonce), maxPriorityFeePerGas: 0n, maxFeePerGas: maxFee, gasLimit, to: LIVE.pool, value: 0n, data, payer: LIVE.sponsor, payerData: '0x' };
+    const tx = { chainId: BigInt(LIVE.chainId), nonce: BigInt(nonce), maxPriorityFeePerGas: 0n, maxFeePerGas: maxFee, gasLimit, to: LIVE.pool, value: 0n, data, payer: payerAddr(), payerData: '0x' };
     const ctx = { chainId: tx.chainId, sender: wallet.address, nonce: tx.nonce, gasLimit, maxFeePerGas: maxFee, effectivePriorityFeePerGas: 0n, calls: [{ to: LIVE.pool, value: 0n, data }], payerData: '0x' };
+    if (onCard()) {
+      // The fuel card explains itself: preview returns the decision willPay would reach.
+      let d = -1;
+      try { d = Number(H.decodeFunctionResult('preview', await rpc('eth_call', [{ from: wallet.address, to: LIVE.card, data: H.encodeFunctionData('preview', [ctx]) }, 'latest']))[0]); } catch (_) { d = -1; }
+      return d === 0 ? { ok: true, tx } : { ok: false, reason: 'CARD_' + (DECISIONS[d] && d > 0 ? DECISIONS[d] : 'UNAVAILABLE') };
+    }
     let willPay = false;
     try { const raw = await rpc('eth_call', [{ from: wallet.address, to: LIVE.sponsor, data: W.encodeFunctionData('willPay', [ctx]) }, 'latest']); willPay = raw.length === 66 && BigInt(raw) === 1n; } catch (_) { willPay = false; }
     if (!willPay) return { ok: false, reason: (await allowlisted()) ? 'WOULD_DECLINE' : 'NOT_ALLOWLISTED' };
@@ -581,13 +643,13 @@ function makeLive() {
     const r = await receipt(signed.hash);
     const [bal1, usdc1] = await Promise.all([rpc('eth_getBalance', [wallet.address, 'latest']), read(LIVE.token, T, 'balanceOf', [wallet.address])]);
     const status = Number(BigInt(r.status)); const fee = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0);
-    const approved = (r.logs || []).some((l) => l.address.toLowerCase() === LIVE.sponsor.toLowerCase() && l.topics[0] === TARGETED_TOPIC);
+    const approved = (r.logs || []).some((l) => l.address.toLowerCase() === b.tx.payer.toLowerCase() && l.topics[0] === (onCard() ? CARD_TOPIC : TARGETED_TOPIC));
     // Native coin the swap itself paid out, from the pool's own log, so it is not mistaken for a gas refund.
     let received = 0n;
     for (const l of r.logs || []) { if (l.address.toLowerCase() !== LIVE.pool.toLowerCase()) continue; try { const p = P.parseLog({ topics: l.topics, data: l.data }); if (p && p.name === 'Swapped' && p.args.usdcIn) received += p.args.amountOut; } catch (_) { /* another log */ } }
     const nativeDelta = BigInt(bal1) - BigInt(bal0);
     return { verdict: approved ? (status === 1 ? 'SPONSORED_SUCCESS' : 'SPONSORED_APP_REVERT') : (status === 1 ? 'SUCCESS_UNATTRIBUTED' : 'SPONSOR_DECLINED'),
-      feeWei: fee, senderPaidWei: received - nativeDelta, usdcDelta: usdc1[0] - usdc0[0], nativeDelta, hash: r.transactionHash, payer: 'TargetedSponsor ' + short(LIVE.sponsor) };
+      feeWei: fee, senderPaidWei: received - nativeDelta, usdcDelta: usdc1[0] - usdc0[0], nativeDelta, hash: r.transactionHash, payer: payerName() };
   }
   async function swapData(usdcIn) {
     const [res, nonce, block] = await Promise.all([read(LIVE.pool, P, 'reserves'), read(LIVE.token, T, 'nonces', [wallet.address]), rpc('eth_getBlockByNumber', ['latest', false])]);
@@ -600,9 +662,11 @@ function makeLive() {
   }
 
   return {
-    kind: 'live', payerLabel: 'TargetedSponsor ' + short(LIVE.sponsor),
+    kind: 'live', get payerLabel() { return payerName(); },
+    setPayer(id) { if (id === 'card' && !LIVE.card) throw new Error('The fuel card is not deployed on the testnet, so it cannot be chosen here.'); payer = id; },
     async init() {
       try { const r = await fetch('../deployments/forestswap-' + LIVE.chainId + '.json'); if (r.ok) { const d = await r.json(); LIVE.pool = d.forestSwap || ''; LIVE.token = d.testUsdc || ''; } } catch (_) { /* no deployment file beside this page */ }
+      try { const r = await fetch('../deployments/hollow-' + LIVE.chainId + '.json'); if (r.ok) LIVE.card = (await r.json()).hollowSponsor || ''; } catch (_) { /* no fuel card deployment beside this page */ }
       if (!LIVE.pool || !LIVE.token) throw new Error('ForestSwap is not deployed on the testnet yet, so there is nothing live to connect to.');
       if (!selfcheck()) throw new Error('The 0x53 encoder check failed in this browser.');
       if (BigInt(await rpc('eth_chainId')) !== BigInt(LIVE.chainId)) throw new Error('The RPC is not Pharos Atlantic.');
@@ -610,8 +674,12 @@ function makeLive() {
     },
     async state() {
       const [res, listed] = await Promise.all([read(LIVE.pool, P, 'reserves'), allowlisted().catch(() => false)]);
-      const base = { address: wallet ? wallet.address : null, native: 0n, usdc: 0n, dripsLeft: MAX_DRIPS, activated: false, reserveUsdc: res[0], reserveNative: res[1], allowlisted: listed };
+      const base = { address: wallet ? wallet.address : null, native: 0n, usdc: 0n, dripsLeft: MAX_DRIPS, activated: false, reserveUsdc: res[0], reserveNative: res[1], allowlisted: listed,
+        payer, card: { staked: null, leftWei: 0n, perEpochWei: 0n } };
       if (!wallet) return base;
+      if (onCard()) {
+        try { const a = await read(LIVE.card, H, 'available', [wallet.address]); const left = a[0] + a[1]; if (left > cardMax) cardMax = left; base.card = { staked: null, leftWei: left, perEpochWei: cardMax, stale: a[2] }; } catch (_) { /* shown as nothing left */ }
+      }
       const [acct, bal, left] = await Promise.all([account(), read(LIVE.token, T, 'balanceOf', [wallet.address]), read(LIVE.pool, P, 'dripsLeft', [wallet.address])]);
       return { ...base, native: acct.native, activated: acct.activated, usdc: bal[0], dripsLeft: Number(left[0]) };
     },
@@ -661,7 +729,8 @@ function showResult(r, what, before) {
   const big = el('div', 'paid'); const sub = el('div', 'small muted num');
   if (r.verdict === 'SPONSORED_SUCCESS') {
     big.textContent = `Gas was paid by ${r.payer}: ${withUnit(r.feeWei)}. You paid ${r.senderPaidWei > 0n ? withUnit(r.senderPaidWei) : '0'}.`;
-    sub.textContent = `${what} done. Test USDC ${fmtUsdc(before.usdc)} → ${fmtUsdc(before.usdc + r.usdcDelta)}; PROS ${fmtNative(before.native)} → ${fmtNative(before.native + r.nativeDelta)}.`;
+    sub.textContent = `${what} done. Test USDC ${fmtUsdc(before.usdc)} → ${fmtUsdc(before.usdc + r.usdcDelta)}; PROS ${fmtNative(before.native)} → ${fmtNative(before.native + r.nativeDelta)}.`
+      + (r.reservedWei ? ` The card took ${withUnit(r.reservedWei)} from this wallet's allowance: it reserves the call's gas limit at the highest price it accepts, which is more than the fee.` : '');
   } else if (r.verdict === 'SPONSORED_APP_REVERT') {
     div.className = 'result warn';
     big.textContent = `The pool rejected the call after the sponsor had agreed to pay. Gas of ${withUnit(r.feeWei)} was paid by ${r.payer}; you paid 0.`;
@@ -710,14 +779,15 @@ async function refreshPreview() {
   if (st.usdc === 0n) return set('chip', 'no test USDC yet', 'Get test USDC first.');
   try {
     const c = await be.check('swap', amount);
-    if (c.ok) set('chip dot green', 'will pay', `${be.payerLabel} would pay the gas for this swap. Only the decision when the transaction is included counts.`);
-    else set('chip dot ' + (c.reason === 'NOT_ALLOWLISTED' || c.reason === 'WOULD_DECLINE' ? 'red' : 'amber'), c.reason === 'NOT_ALLOWLISTED' || c.reason === 'WOULD_DECLINE' ? 'will decline' : 'will not be sent', REASONS[c.reason] || c.reason);
+    if (c.ok) set('chip dot green', 'will pay', `${be.payerLabel[0].toUpperCase() + be.payerLabel.slice(1)} would pay the gas for this swap. Only the decision when the transaction is included counts.`);
+    else { const declines = c.reason === 'NOT_ALLOWLISTED' || c.reason === 'WOULD_DECLINE' || c.reason.startsWith('CARD_'); set('chip dot ' + (declines ? 'red' : 'amber'), declines ? 'will decline' : 'will not be sent', REASONS[c.reason] || c.reason); }
   } catch (err) { set('chip', 'unavailable', err.message); }
 }
 
 function nextHint() {
   if (!st.address) return 'Create a test wallet.';
   if (!st.activated) return be.kind === 'live' ? 'Activate the wallet: it has to receive something once before the network accepts its transactions.' : 'Activate the wallet. In the simulation this is one click.';
+  if (st.payer === 'card' && be.kind === 'sim' && !st.card.staked) return 'Stake with Forest to put this wallet on the fuel card.';
   if (st.usdc === 0n && st.dripsLeft > 0) return 'Get test USDC. The sponsor pays the gas for the request.';
   if (st.usdc === 0n) return 'This address has used its three requests and holds no test USDC. Create a new test wallet to go again.';
   return 'Swap test USDC for PROS, then read the line that says who paid the gas.';
@@ -732,6 +802,22 @@ async function render() {
   $('w-addr').textContent = has ? (be.kind === 'live' ? st.address : short(st.address)) : 'none yet';
   $('fc-wallet').textContent = has ? st.address.slice(0, 6) + ' \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 ' + st.address.slice(-4) : '0x\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
   $('w-native').textContent = fmtNative(st.native, 12);
+  const onCard = st.payer === 'card', card = st.card || {};
+  $('pay-public').setAttribute('aria-pressed', String(!onCard)); $('pay-card').setAttribute('aria-pressed', String(onCard));
+  $('pay-public').disabled = busy; $('pay-card').disabled = busy;
+  $('card-box').hidden = !onCard;
+  if (onCard) {
+    const total = card.perEpochWei || 0n, left = card.leftWei || 0n;
+    $('c-left').textContent = total > 0n && be.kind === 'sim' ? `${fmtNative(left)} of ${fmtNative(total)} PROS` : withUnit(left);
+    $('c-bar').style.width = (total > 0n ? Number((left * 1000n) / total) / 10 : 0) + '%';
+    $('c-note').textContent = be.kind === 'sim'
+      ? (card.staked ? `Simulated: this wallet is staked with Forest, so the card covers its gas up to this allowance. Each call takes about ${fmtNative(card.perCallWei)} PROS of it. Epoch ${card.epoch}; on the testnet an epoch is ten minutes.`
+        : 'The fuel card pays for wallets staked with Forest. This wallet has no stake yet, so the card would decline it.')
+      : (left > 0n ? 'Read from the fuel card contract on the testnet.' : 'Read from the fuel card contract on the testnet. This wallet has no allowance: it needs a stake with Forest, or a grant from the card\u2019s operator.');
+    $('b-stake').hidden = be.kind !== 'sim' || card.staked; $('b-stake').disabled = busy || !has;
+    $('b-epoch').hidden = be.kind !== 'sim' || !card.staked; $('b-epoch').disabled = busy;
+  }
+  $('fc-valid').textContent = onCard && be.kind === 'sim' ? (card.staked ? 'While staked' : 'Stake to activate') : 'While staked';
   $('w-usdc').textContent = fmtUsdc(st.usdc);
   const act = $('w-act');
   if (!has) { act.className = 'chip'; act.textContent = 'no wallet'; }
@@ -754,7 +840,7 @@ async function render() {
 
 async function act(label, fn) {
   if (busy) return; busy = true;
-  for (const id of ['b-drip', 'b-swap', 'b-activate', 'b-refresh']) $(id).disabled = true;
+  for (const id of ['b-drip', 'b-swap', 'b-activate', 'b-refresh', 'b-stake', 'b-epoch', 'pay-public', 'pay-card']) $(id).disabled = true;
   try { await fn(); } catch (err) { log(`${label} failed: ${err.message}`); const box = $('result'); box.hidden = false; box.innerHTML = ''; box.append(el('div', 'result no', err.message)); }
   busy = false; await render();
 }
@@ -785,6 +871,11 @@ $('b-swap').addEventListener('click', () => act('Swap', async () => {
   const r = await be.swap(amount); tally(r); showResult(r, 'Swap', before);
   log(`Swap ${fmtUsdc(amount)} tUSDC: ${describe(r)}` + (r.verdict === 'SPONSORED_SUCCESS' ? `; received ${withUnit(r.nativeDelta + r.senderPaidWei)}.` : '.'));
 }));
+for (const [btn, id, name] of [['pay-public', 'public', 'the public sponsor'], ['pay-card', 'card', 'the Forest fuel card']]) {
+  $(btn).addEventListener('click', () => act('Choose payer', async () => { if (st && st.payer === id) return; be.setPayer(id); $('result').hidden = true; log(`Gas payer set to ${name}.`); }));
+}
+$('b-stake').addEventListener('click', () => act('Stake', async () => { await be.stake(); $('result').hidden = true; log('Simulated: staked with Forest. The fuel card now covers this wallet up to its allowance each epoch.'); }));
+$('b-epoch').addEventListener('click', () => act('Next epoch', async () => { await be.nextEpoch(); $('result').hidden = true; log('Simulated: a new epoch began and the fuel card allowance topped up.'); }));
 let typing = null;
 $('i-amount').addEventListener('input', () => { renderQuote(); clearTimeout(typing); typing = setTimeout(refreshPreview, 350); });
 
