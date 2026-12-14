@@ -12,6 +12,7 @@ import {
   OUTCOME,
   decodeSwapError,
   fmt,
+  hollowIface,
   keySlotName,
   loadDotEnv,
   loadWallet,
@@ -28,7 +29,10 @@ import {
   usdcIface,
 } from './core.mjs';
 
-export const SWAP_COMMANDS = ['keygen', 'swap-status', 'swap-deploy', 'swap-seed', 'swap-activate', 'swap-drip', 'swap'];
+export const SWAP_COMMANDS = ['keygen', 'swap-status', 'swap-deploy', 'swap-seed', 'swap-activate', 'swap-link', 'swap-drip', 'swap'];
+
+/** The ForestSwap calls the fuel card is asked to sponsor. Buying tUSDC with native needs gas money anyway, so it is left out. */
+const FUEL_CARD_CALLS = ['drip', 'swapUsdcForNative'];
 
 export const SWAP_HELP = `
 ForestSwap: the gasless swap demo (Track 3)
@@ -43,7 +47,11 @@ ForestSwap: the gasless swap demo (Track 3)
   keygen --slot DEPLOYER|DEMO             Create a fresh testnet key in .env if the slot is empty. Prints the address only
               Add --self-paid to swap-drip or swap to pay gas from the account itself instead of the sponsor.
               Sponsored commands use TargetedSponsor (--sponsor targeted), which pays for any sender
-              calling an allowlisted contract.`;
+              calling an allowlisted contract.
+  swap-link [--remove] --broadcast        Let the fuel card (HollowSponsor) pay for ForestSwap's drip and swap: two
+                                          rules, set by its owner (self-paid by DEPLOYER). Then add --sponsor hollow
+                                          to swap-drip or swap, and the sender's stake-earned allowance pays the gas.
+                                          --payer-data <hex> passes a newcomer voucher to the fuel card.`;
 
 const usdc6 = (units) => ethers.formatUnits(units, 6);
 const str = (v) => (v === undefined || v === true ? null : String(v));
@@ -54,6 +62,12 @@ function requireDeployment(config) {
     throw new Error('ForestSwap is not deployed yet. Run "hollow swap-deploy --broadcast" or set FORESTSWAP and FORESTSWAP_USDC in .env.');
   }
   return { pool: ethers.getAddress(forestSwap), token: ethers.getAddress(testUsdc) };
+}
+
+function requireFuelCard(config) {
+  const card = config.contracts.hollow;
+  if (!card || !ethers.isAddress(card)) throw new Error('The fuel card (HollowSponsor) is not deployed. Run "hollow deploy --broadcast" or set HOLLOW_SPONSOR in .env.');
+  return ethers.getAddress(card);
 }
 
 const walletOrAddress = (value) => (ethers.isAddress(value) ? ethers.getAddress(value) : loadWallet(value).address);
@@ -175,6 +189,8 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
   const selfPaid = Boolean(args['self-paid']);
   const force = Boolean(args.force);
   const symbol = config.network.nativeSymbol;
+  // A newcomer voucher for the fuel card travels in payerData; other sponsors ignore it.
+  const payerData = str(args['payer-data']) ? { payerData: str(args['payer-data']) } : {};
 
   switch (command) {
     case 'keygen': {
@@ -218,6 +234,19 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
         console.log(`  sponsor      TargetedSponsor ${sponsor.address}: ${allowed ? 'ForestSwap is allowlisted' : 'ForestSwap is NOT allowlisted yet, so sponsored calls would be declined'}`);
       } catch (err) {
         console.log(`  sponsor      could not read TargetedSponsor (${redact(err.message).slice(0, 80)})`);
+      }
+      if (config.contracts.hollow && ethers.isAddress(config.contracts.hollow)) {
+        const card = ethers.getAddress(config.contracts.hollow);
+        try {
+          const [[cardPaused], ...rules] = await Promise.all([
+            rpc.read(hollowIface, card, 'paused'),
+            ...FUEL_CARD_CALLS.map((fn) => rpc.read(hollowIface, card, 'ruleOf', [pool, swapIface.getFunction(fn).selector])),
+          ]);
+          const linked = FUEL_CARD_CALLS.map((fn, i) => `${fn} ${rules[i][0].allowed ? 'sponsored' : 'not sponsored'}`).join(', ');
+          console.log(`  fuel card    HollowSponsor ${card}: ${linked}${cardPaused ? '; the sponsor is paused' : ''}`);
+        } catch (err) {
+          console.log(`  fuel card    could not read HollowSponsor (${redact(err.message).slice(0, 80)})`);
+        }
       }
       if (args.account) {
         const account = walletOrAddress(str(args.account));
@@ -308,6 +337,36 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
       break;
     }
 
+    case 'swap-link': {
+      // The fuel card pays for ForestSwap: two rules on HollowSponsor, set by its owner. No contract is redeployed.
+      const { pool } = requireDeployment(config);
+      const card = requireFuelCard(config);
+      const wallet = loadWallet('DEPLOYER');
+      const allow = !args.remove;
+      const cap = Number(config.hollow.maxGasLimitPerCall);
+      console.log(`${allow ? 'link' : 'unlink'} fuel card ${card} ${allow ? 'to' : 'from'} ForestSwap ${pool}; owner ${wallet.address}`);
+      let sent = 0;
+      for (const fn of FUEL_CARD_CALLS) {
+        const selector = swapIface.getFunction(fn).selector;
+        const [rule] = await rpc.read(hollowIface, card, 'ruleOf', [pool, selector]);
+        const same = rule.allowed === allow && (!allow || (Number(rule.maxGasLimit) === cap && rule.allowValue === false));
+        console.log(`\n  ${fn} (${selector}): now ${rule.allowed ? `sponsored, gas limit cap ${rule.maxGasLimit}` : 'not sponsored'}`);
+        if (same && !force) {
+          console.log('  Nothing to do.');
+          continue;
+        }
+        const data = hollowIface.encodeFunctionData('setRule', [pool, selector, allow, false, allow ? cap : 0]);
+        const r = await plainStep(rpc, config, wallet, { to: card, data }, `setRule ${fn} ${allow ? 'on' : 'off'}`, { broadcast, force });
+        if (r) {
+          sent++;
+          recordEvidence(config, { kind: allow ? 'link' : 'unlink', fn, selector, sponsor: card, target: pool, txHash: r.transactionHash, block: BigInt(r.blockNumber), selfPaidBy: wallet.address });
+        }
+      }
+      if (!broadcast) console.log('\nDry run. Add --broadcast to send.');
+      else if (sent) console.log(`\n${allow ? 'Linked' : 'Unlinked'}. Sponsored commands can now name the fuel card: --sponsor hollow.`);
+      break;
+    }
+
     case 'swap-drip': {
       const { pool, token } = requireDeployment(config);
       const wallet = loadWallet(str(args.account) ?? 'DEMO');
@@ -323,7 +382,7 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
         else if (r) recordEvidence(config, { kind: 'drip', txHash: r.transactionHash, block: BigInt(r.blockNumber), account: wallet.address, selfPaid: true });
       } else {
         const sponsor = sponsorAdapter(config, sponsorName);
-        const step = await guardedSponsoredStep(rpc, config, sponsor, wallet, { label: 'drip', to: pool, data }, { broadcast, force, printStep });
+        const step = await guardedSponsoredStep(rpc, config, sponsor, wallet, { label: 'drip', to: pool, data, ...payerData }, { broadcast, force, printStep });
         if (!broadcast) console.log('\nDry run. Add --broadcast to send.');
         if (step.outcome === OUTCOME.INCLUDED) {
           recordEvidence(config, { kind: 'drip', ...step });
@@ -380,7 +439,7 @@ export async function swapCommand(command, { args, config, rpc, broadcast, print
         }
       } else {
         const sponsor = sponsorAdapter(config, sponsorName);
-        const params = { label: 'swap', to: pool, data, nativeReceived: (receipt) => nativeOutFromReceipt(receipt, pool, wallet.address) };
+        const params = { label: 'swap', to: pool, data, ...payerData, nativeReceived: (receipt) => nativeOutFromReceipt(receipt, pool, wallet.address) };
         const step = await guardedSponsoredStep(rpc, config, sponsor, wallet, params, { broadcast, force, printStep });
         if (step.outcome === OUTCOME.INCLUDED) {
           included = { kind: 'swap', usdcIn, minNativeOut, quote, ...step };

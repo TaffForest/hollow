@@ -302,4 +302,56 @@ test('ForestSwap CLI end to end on anvil', { skip: !(artifactsReady && anvilRead
   const dry = ok('swap', '--account', 'A', '--amount', '10');
   assert.match(dry, /payer\s+0x78e4F60a08118F57b63f063bAC296cC38a4adA66 \(targeted\)/);
   assert.match(dry, /Dry run/);
+
+  // ---- The fuel card pays for ForestSwap: HollowSponsor as the payer, linked by two rules. ----
+  const fuelCardFile = path.join(ROOT, 'deployments', `hollow-${CHAIN_ID}.json`);
+  t.after(() => rmSync(fuelCardFile, { force: true }));
+  Object.assign(process.env, { PHAROS_RPC_URL: url, HOLLOW_CHAIN_ID: String(CHAIN_ID) });
+  const registryArtifact = JSON.parse(readFileSync(path.join(ROOT, 'out', 'MockRegistry.sol', 'MockRegistry.json'), 'utf8'));
+  env.HOLLOW_REGISTRY = (await sendPlain(rpc, loadConfig(), wallet(0), { data: registryArtifact.bytecode.object })).contractAddress;
+  Object.assign(env, { HOLLOW_SPONSOR: '', HOLLOW_STAKING: '' });
+
+  // Without a fuel card there is nothing to link.
+  r = cli('swap-link');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /fuel card \(HollowSponsor\) is not deployed/);
+
+  ok('deploy', '--broadcast');
+  ok('unpause', '--broadcast');
+  assert.match(ok('swap-status'), /fuel card\s+HollowSponsor 0x[0-9a-fA-F]{40}: drip not sponsored, swapUsdcForNative not sponsored/);
+
+  // Before the link the fuel card declines a ForestSwap call by name.
+  assert.match(ok('swap-drip', '--account', 'A', '--sponsor', 'hollow'), /CallNotAllowed/);
+
+  // A dry run sends nothing; the real run sets exactly two rules, and a second run has nothing to do.
+  assert.match(ok('swap-link'), /Dry run/);
+  assert.match(ok('swap-status'), /drip not sponsored/);
+  const linked = ok('swap-link', '--broadcast');
+  assert.equal((linked.match(/\n {2}sent {9}0x/g) || []).length, 2, linked);
+  assert.match(ok('swap-status'), /drip sponsored, swapUsdcForNative sponsored/);
+  assert.equal((ok('swap-link', '--broadcast').match(/Nothing to do/g) || []).length, 2);
+
+  // After the link the call is allowed, so the decision moves on to the sender's allowance: A has no stake yet.
+  const noStake = ok('swap-drip', '--account', 'A', '--sponsor', 'hollow');
+  assert.doesNotMatch(noStake, /CallNotAllowed/);
+  assert.match(noStake, /StakeProofStale|InsufficientAllowance/);
+
+  // A stakes, is synced, and the allowance goes live in the next epoch. The fuel card then approves both calls.
+  ok('stake', '--account', 'A', '--amount', '0.02', '--broadcast');
+  ok('sync', '--for', trader.address, '--broadcast');
+  await rpc.call('evm_increaseTime', [loadConfig().hollow.epochLengthSeconds + 1]);
+  await rpc.call('evm_mine', []);
+  ok('poke', '--broadcast');
+  // A has used its three drips, so the sponsor would approve and the pool would then revert: the gas check stops it.
+  const cardDrip = ok('swap-drip', '--account', 'A', '--sponsor', 'hollow');
+  assert.match(cardDrip, /\(hollow\)/);
+  assert.match(cardDrip, /preview\s+Approved/);
+  const cardSwap = ok('swap', '--account', 'A', '--amount', '10', '--sponsor', 'hollow');
+  assert.match(cardSwap, /\(hollow\)/);
+  assert.match(cardSwap, /preview\s+Approved/);
+
+  // Unlinking turns both rules off again.
+  ok('swap-link', '--remove', '--broadcast');
+  assert.match(ok('swap-status'), /drip not sponsored, swapUsdcForNative not sponsored/);
+  assert.match(ok('swap', '--account', 'A', '--amount', '10', '--sponsor', 'hollow'), /CallNotAllowed/);
 });

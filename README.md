@@ -136,7 +136,7 @@ Needs Node 18.18 or later and [Foundry](https://getfoundry.sh).
 ```bash
 git clone <this repo> && cd hollow
 npm ci
-forge build && forge test          # 109 tests
+forge build && forge test          # 123 tests
 npm run selfcheck                  # 26 offline checks
 npm run test:cli                   # CLI end to end on a local anvil chain
 ```
@@ -376,6 +376,32 @@ A sponsored command stops, without sending, when the wallet does not exist on-ch
 - **Simulation** runs anywhere, with no deployment. It applies the pool's rules to made-up balances and sends nothing.
 - **Live testnet** switches on when the page is served from the repository root and `deployments/forestswap-688689.json` exists. Browser wallets cannot sign type `0x53` yet, so the page creates a throwaway test wallet in the browser and checks its `0x53` encoder against the proposal's test vector first. It previews every transaction and does not send one the sponsor would decline, because a wallet with no gas cannot pay for a decline.
 
+### The fuel card pays for ForestSwap
+
+The three parts of this repository join up here. `HollowSponsor`, the fuel card, can be the payer for ForestSwap in place of the public `TargetedSponsor`. Then the line is: stake with Forest, and your swaps cost you no gas, paid from an allowance your stake earns.
+
+Neither contract changes and nothing is redeployed. The sponsor's owner adds two rules, one per call:
+
+```bash
+node cli/hollow.mjs swap-link                       # dry run: shows both rules and what would be sent
+node cli/hollow.mjs swap-link --broadcast           # setRule for drip and for swapUsdcForNative
+node cli/hollow.mjs swap-status                     # "fuel card ... drip sponsored, swapUsdcForNative sponsored"
+
+node cli/hollow.mjs swap-drip --account A --sponsor hollow --broadcast
+node cli/hollow.mjs swap --account A --amount 10 --sponsor hollow --broadcast
+node cli/hollow.mjs swap-link --remove --broadcast  # turns both rules off again
+```
+
+What the fuel card adds that the public sponsor does not have:
+
+- **A budget per account.** Each call reserves `gasLimit * maxFeePerGas` from the sender's allowance for the epoch. When it runs out the next call is declined until the allowance refills.
+- **Who is covered.** Accounts with synced stake, by tier. An account with no stake is declined, or can be given a one-time newcomer voucher (`--payer-data`).
+- **Which calls.** Only `drip` and `swapUsdcForNative`, each with a gas limit cap. The pool's other functions, the token itself, and any call carrying value are declined by name (`CallNotAllowed`, `ValueNotAllowed`).
+
+What it cannot do, like any sponsor: know that a swap will revert. A swap that fails on slippage after the sponsor agreed still spends the sender's allowance. The CLI's preview stops those before they are sent.
+
+**Status: local only.** 14 Foundry tests in `test/FuelCardSwap.t.sol` run the two contracts together through a model of how a node executes a type `0x53` transaction, and the CLI commands run end to end on a local chain. On Atlantic the two rules have not been set and the fuel card has sponsored nothing, because its vault is not funded yet.
+
 ### The allowlist
 
 `TargetedSponsor` only pays for contracts its operators have allowlisted. The steps, and the exact request to send, are in [`docs/ALLOWLIST_REQUEST.md`](docs/ALLOWLIST_REQUEST.md).
@@ -403,6 +429,7 @@ contracts/swap/                 ForestSwap (the pool) and TestUSDC (6 decimals, 
 test/HollowSponsor.t.sol        54 tests; test/HollowBase.sol models how a node runs a 0x53 transaction
 test/PharosStakeSource.t.sol    10 tests of the adapter, alone and under Hollow
 test/ForestSwap.t.sol           45 tests of the swap demo's contracts
+test/FuelCardSwap.t.sol         14 tests of the fuel card paying for ForestSwap
 test/cli/                       CLI end-to-end tests on anvil
 cli/hollow.mjs                  the CLI
 cli/lib/core.mjs                SDK: preview, gas check, pool monitor, submission, fee attribution, vouchers

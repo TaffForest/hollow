@@ -33,7 +33,7 @@ Open `.env` and set `PRIVATE_KEY_A`, `PRIVATE_KEY_B`, `PRIVATE_KEY_C`. Set `PHAR
 ## 3. Check the build
 
 ```bash
-forge build && forge test     # expect: 109 tests passed
+forge build && forge test     # expect: 123 tests passed
 npm run selfcheck             # expect: 26 offline checks passed
 npm run test:cli              # expect: 3 tests passed (needs anvil, which ships with Foundry)
 ```
@@ -169,7 +169,7 @@ Fund the **DEPLOYER** address from the Pharos faucet (https://testnet.pharosnetw
 ### 10.2 Check the build
 
 ```bash
-forge build && forge test     # expect: 109 tests passed
+forge build && forge test     # expect: 123 tests passed
 npm run selfcheck             # expect: 26 offline checks passed
 npm run test:cli              # expect: 3 tests passed
 ```
@@ -260,6 +260,28 @@ python3 -m http.server 8765      # from the repository root
 ### 10.8 Which track to submit
 
 The submission form takes one track per submission. `main` is a complete Track 2 entry with its proof already recorded. Whether to submit the swap under Track 3 instead, or as well, depends on it working on the testnet in time and on whether the organisers accept two submissions from one team. Ask in the Pharos Telegram group before relying on the second. The B control and the boundary proof in `SUBMISSION_PROOF.md` are against the official ChallengeSponsor and stand for either track; add the sponsored swap's transaction hashes for Track 3.
+
+### 10.9 The fuel card pays for ForestSwap
+
+This joins Track 1 and Track 3: `HollowSponsor` becomes the payer for ForestSwap, so a staked account swaps on its stake-earned allowance. It needs the fuel card's vault to be funded and the sponsor unpaused (section 8). It does **not** need the TargetedSponsor allowlist.
+
+**Status:** built and tested locally only. Nothing below has been sent on Atlantic.
+
+```bash
+node cli/hollow.mjs swap-link                 # dry run
+node cli/hollow.mjs swap-link --broadcast     # two setRule transactions, self-paid by DEPLOYER (the sponsor's owner)
+node cli/hollow.mjs swap-status               # expect: fuel card ... drip sponsored, swapUsdcForNative sponsored
+```
+
+Then, with an account that has stake, has been synced, and is in an epoch after the sync (section 8 does this for A and B):
+
+```bash
+node cli/hollow.mjs swap-drip --account A --sponsor hollow                 # expect: preview Approved
+node cli/hollow.mjs swap-drip --account A --sponsor hollow --broadcast
+node cli/hollow.mjs swap --account A --amount 10 --sponsor hollow --broadcast
+```
+
+Boundaries that belong to this pairing: an account with no stake (`StakeProofStale` or `InsufficientAllowance`), a pool function that is not listed (`CallNotAllowed`), and the allowance running out inside one epoch.
 
 ## What has and has not been tested
 
