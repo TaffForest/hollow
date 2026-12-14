@@ -139,13 +139,25 @@ B received 100 tUSDC and paid no gas. TargetedSponsor has no per-wallet quota, s
 
 The wallet ended with 70 tUSDC and 0.000291789377246319 of the native token, all of it from swaps.
 
+## The swap page, live
+
+`web/swap.html` in "Live testnet" mode on 14 Dec 2026. The page created a wallet in the browser, `0xbcA9C2B931B8782313ed3223e0CdDa43F7116ec4`, signed both type `0x53` transactions in the browser, and reported who paid from the receipts.
+
+| Step | Tx | Block | Type | Status | Fee | Sender paid | Fee paid by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Activation: the deployer sends the new wallet 1 wei (CLI, self-paid) | [`0x1ff1e33f3d47c57f103e9afd72be59f2c19a72be9ea58fb45cdbfd0514e6555b`](https://atlantic.pharosscan.xyz/tx/0x1ff1e33f3d47c57f103e9afd72be59f2c19a72be9ea58fb45cdbfd0514e6555b) | 34593742 | 0x2 | 1 | 0.000021 | paid by the deployer | deployer |
+| "Get 100 test USDC" on the page | [`0xad39c6a5d69d25e13c3e20970967a86eff8aaae9250e01ceed13add9e5f6390b`](https://atlantic.pharosscan.xyz/tx/0xad39c6a5d69d25e13c3e20970967a86eff8aaae9250e01ceed13add9e5f6390b) | 34593757 | 0x53 | 1 | 0.000097262 | 0 | payer (TargetedSponsor) |
+| "Swap" 10 tUSDC on the page | [`0x57b9eb20810d280f2528a8bc070c2972447d7be2a69e955d4bfdea96671effaa`](https://atlantic.pharosscan.xyz/tx/0x57b9eb20810d280f2528a8bc070c2972447d7be2a69e955d4bfdea96671effaa) | 34593774 | 0x53 | 1 | 0.000102764 | 0 | payer (TargetedSponsor) |
+
+The page showed "Gas was paid by TargetedSponsor ... You paid 0" for both, with tUSDC 0 → 100 → 90 and the native balance going from 1 wei to 0.000095368. Before activation it showed the wallet as "needs activation" and would not send. The three receipts were re-read from the chain and match.
+
 ## The contracts on their own
 
 Before the allowlist was granted, the deployer made one self-paid drip and one self-paid swap to show the contracts work on the real chain independently of any sponsor: [`0xe27342cf10dc910c4127e2be1c20b483c78ac4898d4193f6938dea8fd409dc0c`](https://atlantic.pharosscan.xyz/tx/0xe27342cf10dc910c4127e2be1c20b483c78ac4898d4193f6938dea8fd409dc0c) (gas 82,206) and [`0x738f4e62cf6d8b09e7bcfdcb20104715928fd6219478656e750987664a4536f6`](https://atlantic.pharosscan.xyz/tx/0x738f4e62cf6d8b09e7bcfdcb20104715928fd6219478656e750987664a4536f6) (gas 87,651). Both gas figures match the local Foundry tests exactly.
 
 ## What this proof does not cover
 
-- **The swap page's live mode has not sent a transaction.** Its simulation is complete, and in live mode it has been checked reading the pool, the quote and the sponsor from Atlantic.
+- **The swap page's live mode has been run once**, with the public sponsor as payer (see [The swap page, live](#the-swap-page-live)). It has not been run in other browsers or with the fuel card as payer.
 - **Nothing here was paid by the fuel card (HollowSponsor).** Paying for ForestSwap with it is built and tested locally only; on Atlantic it is deployed, paused and unfunded.
 - **The drip limit (three per address) and the permit replay check** are covered by the Foundry tests and the local end-to-end test, not by an Atlantic transaction.
 - **The agent's other branches** (asking the pool for test USDC, waiting on a price limit, stopping when the sponsor would decline) are tested on a local chain only.
