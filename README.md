@@ -13,9 +13,19 @@ Hollow is a command-line tool and a small SDK for Pharos native sponsored transa
 
 It also ships a complete worked example of a sponsor policy, `HollowSponsor`, in which gas allowance is earned by stake. The tool was built alongside that contract, so every decision the contract can make has a name the tool prints.
 
-Built by [Forest Staking](https://foreststaking.com), a Pharos validator, for the *Build Gasless on Pharos* developer challenge, **Track 2** (preflight guard and pool watermark tooling).
+Built by [Forest Staking](https://foreststaking.com), a Pharos validator, for the *Build Gasless on Pharos* developer challenge. The tool is the **Track 2** entry (preflight guard and pool watermark tooling).
 
-This branch also carries [ForestSwap](#forestswap-a-gasless-swap-demo), a gasless swap demo built on the same tooling. Its contracts are deployed on Atlantic; no sponsored swap has been run yet.
+## Three entries, one product
+
+Forest Staking entered all three tracks. Each piece is live on the Pharos Atlantic testnet with on-chain proof in [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md). Testnet only, not audited; the test token has no value.
+
+| Track | Entry | In one line | Result on Atlantic |
+| --- | --- | --- | --- |
+| 1. `willPay` policy | **The fuel card** (`HollowSponsor`) | Stake with a validator and it covers your gas, up to an allowance set by your stake. | 13/13 boundary checks through it, then it paid for swaps on ForestSwap. [Proof](SUBMISSION_PROOF.md#track-1-the-fuel-card-hollowsponsor) |
+| 2. Preflight guard | **Hollow** (this tool) | Know who pays, and what it costs, before you send. | 13/13 boundary checks against the official `ChallengeSponsor`. [Proof](SUBMISSION_PROOF.md) |
+| 3. Gasless app | **ForestSwap** | A wallet with test USDC and no gas swaps into PROS; a sponsor pays. | Gasless drip and swap from the CLI, a rule-based agent and the web page. [Proof](SUBMISSION_PROOF.md#track-3-forestswap-a-gasless-swap) |
+
+They fit together: the tool previews every transaction the app sends, and the app's gas can be paid by the public testnet sponsor or by the fuel card. See [ForestSwap](#forestswap-a-gasless-swap-demo) and [`web/swap.html`](web/swap.html).
 
 ## Why this exists
 
